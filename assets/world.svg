@@ -893,7 +893,7 @@
       <!-- Row 1: Day & Season -->
       <text x="18" y="26" class="hud-main">Tue. 22 (Winter)</text>
       <!-- Row 2: Live Clock & Weather -->
-      <text x="18" y="53" class="hud-main">☀ 3:03 PM  ☀</text>
+      <text x="18" y="53" class="hud-main">☀ 3:04 PM  ☀</text>
       <!-- Row 3: Gold (Contributions) -->
       <text x="18" y="80" class="hud-gold">🪙 3,907g  •  LIVE</text>
     </g>
