@@ -15,13 +15,6 @@ Mình đang học và phát triển các dự án cá nhân về **Python**, **J
 
 ---
 
-### 📌 Dự án nổi bật
-- **[rua-bot](https://github.com/TanPPhat/rua-bot)** — Bot tự động (Python)
-- **[Vannang_CRM](https://github.com/TanPPhat/Vannang_CRM)** — Ứng dụng CRM (JavaScript)
-- **[Blue](https://github.com/TanPPhat/Blue)** — Dự án đầu tay
-
----
-
 ### 📊 GitHub Stats
 ![TanPPhat's GitHub stats](https://github-readme-stats.vercel.app/api?username=TanPPhat&show_icons=true&theme=tokyonight&hide_border=true)
 
