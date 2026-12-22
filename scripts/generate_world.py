@@ -1,17 +1,84 @@
 #!/usr/bin/env python3
 """
-Generates a high-detail, richly shaded Top-Down 3/4 Stardew Valley-style living 2D world
-(900x1080) with real-time Vietnam (UTC+7) day/night lighting, volumetric lamp glows,
-stone fountain, animated sprinkler, layered foliage, detailed buildings, and expressive
-lifelike NPCs (with swinging limbs, emotes, speech bubbles, and natural idle animations).
+Generates an Isometric 3D + Animated SVG GitHub Profile Showcase (960x760)
+for TanPPhat, inspired by the Block Party voxel aesthetic:
+- 3D voxel-brick stacked TANPPHAT. title
+- Dark high-contrast concert/village hero with diagonal stage spotlights
+- Live GitHub Leaderboard stats (via GitHub API with offline fallback) + VN UTC+7 clock
+- Isometric 3D Christmas Discord Village & DJ Stage with CSS animations:
+  falling snow, flickering bonfire + rising embers, twinkling tree lights,
+  animated stage equalizer, levitating Rua-Bot crystal, and bouncing voxel crowd
+- Two bottom Bento cards: "The Discord Village" (vinyl tracklist) & "Enter the Live Village" (isometric stepping stones)
 """
 
 import datetime
+import json
 import os
 import random
+import urllib.request
 
-WIDTH = 900
-HEIGHT = 1080
+WIDTH = 960
+HEIGHT = 760
+GITHUB_USER = os.environ.get("GITHUB_USER", "TanPPhat")
+
+# 3D Isometric projection constants
+ISO_X = 14.0
+ISO_Y = 7.5
+ISO_Z = 14.0
+
+
+def iso_pt(gx: float, gy: float, gz: float, ox: float, oy: float):
+    sx = ox + (gx - gy) * ISO_X
+    sy = oy + (gx + gy) * ISO_Y - gz * ISO_Z
+    return sx, sy
+
+
+def pts_str(points):
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
+
+
+def iso_box(
+    gx: float,
+    gy: float,
+    gz: float,
+    dx: float,
+    dy: float,
+    dz: float,
+    ox: float,
+    oy: float,
+    c_top: str,
+    c_left: str,
+    c_right: str,
+    stroke: str = "none",
+    stroke_w: float = 0.5,
+    stud: bool = False,
+    stud_color: str = "",
+) -> str:
+    """Draws an isometric 3D box from (gx,gy,gz) with dimensions (dx,dy,dz)."""
+    p000 = iso_pt(gx, gy, gz, ox, oy)
+    p100 = iso_pt(gx + dx, gy, gz, ox, oy)
+    p110 = iso_pt(gx + dx, gy + dy, gz, ox, oy)
+    p010 = iso_pt(gx, gy + dy, gz, ox, oy)
+
+    p001 = iso_pt(gx, gy, gz + dz, ox, oy)
+    p101 = iso_pt(gx + dx, gy, gz + dz, ox, oy)
+    p111 = iso_pt(gx + dx, gy + dy, gz + dz, ox, oy)
+    p011 = iso_pt(gx, gy + dy, gz + dz, ox, oy)
+
+    s_attr = f' stroke="{stroke}" stroke-width="{stroke_w}"' if stroke != "none" else ""
+    out = [
+        f'<polygon points="{pts_str([p010, p110, p111, p011])}" fill="{c_left}"{s_attr}/>',
+        f'<polygon points="{pts_str([p100, p110, p111, p101])}" fill="{c_right}"{s_attr}/>',
+        f'<polygon points="{pts_str([p001, p101, p111, p011])}" fill="{c_top}"{s_attr}/>',
+    ]
+    if stud:
+        sc = stud_color or c_top
+        cx, cy = iso_pt(gx + dx * 0.5, gy + dy * 0.5, gz + dz, ox, oy)
+        rx = min(dx, dy) * ISO_X * 0.34
+        ry = rx * 0.54
+        out.append(f'<ellipse cx="{cx:.1f}" cy="{cy + 1.4:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{c_right}" opacity="0.65"/>')
+        out.append(f'<ellipse cx="{cx:.1f}" cy="{cy - 0.6:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{sc}"/>')
+    return "\n".join(out)
 
 
 def get_vietnam_now():
@@ -19,1074 +86,730 @@ def get_vietnam_now():
     return datetime.datetime.now(tz_vn)
 
 
-def get_phase(hour: int) -> str:
-    if 5 <= hour < 8:
-        return "MORNING"
-    if 8 <= hour < 17:
-        return "DAY"
-    if 17 <= hour < 19:
-        return "EVENING"
-    return "NIGHT"
-
-
-def get_weather(now: datetime.datetime) -> str:
-    seed = now.year * 100000 + now.timetuple().tm_yday * 10 + (now.hour // 3)
-    rng = random.Random(seed)
-    r = rng.random()
-    if r < 0.62:
-        return "SUNNY"
-    if r < 0.84:
-        return "PETALS"
-    return "RAINY"
-
-
-def get_season(month: int) -> str:
-    if month in (3, 4, 5):
-        return "Spring"
-    if month in (6, 7, 8):
-        return "Summer"
-    if month in (9, 10, 11):
-        return "Fall"
-    return "Winter"
-
-
-def build_tree(x: int, y: int, variant: int = 0) -> str:
-    """Lush layered Stardew-style oak/maple tree with depth, bark, and sunlit rim."""
-    if variant == 0:
-        c_deep, c_mid, c_hi, c_rim = "#163d24", "#266335", "#3f8c49", "#72c466"
-    elif variant == 1:
-        c_deep, c_mid, c_hi, c_rim = "#184231", "#236143", "#388a5d", "#63bd83"
-    else:
-        # Cozy autumn/blossom accent tree
-        c_deep, c_mid, c_hi, c_rim = "#6b213a", "#a33357", "#d95b80", "#f9a8c4"
-
-    return f"""
-    <g transform="translate({x},{y})">
-      <ellipse cx="26" cy="60" rx="26" ry="9" fill="#0b2414" opacity="0.28" />
-      <!-- Textured trunk & roots -->
-      <path d="M20,38 Q18,52 15,60 L37,60 Q34,52 32,38 Z" fill="#5c341f" />
-      <path d="M22,38 L21,58 L27,58 L27,38 Z" fill="#7c4a2b" />
-      <!-- Deep occlusion canopy -->
-      <circle cx="14" cy="30" r="14" fill="{c_deep}" />
-      <circle cx="38" cy="30" r="14" fill="{c_deep}" />
-      <circle cx="26" cy="33" r="15" fill="{c_deep}" />
-      <!-- Mid foliage clusters -->
-      <circle cx="13" cy="24" r="13" fill="{c_mid}" />
-      <circle cx="39" cy="24" r="13" fill="{c_mid}" />
-      <circle cx="26" cy="18" r="16" fill="{c_mid}" />
-      <circle cx="26" cy="28" r="14" fill="{c_mid}" />
-      <!-- Sunlit upper clusters -->
-      <circle cx="18" cy="16" r="10" fill="{c_hi}" />
-      <circle cx="33" cy="18" r="9" fill="{c_hi}" />
-      <circle cx="24" cy="11" r="10" fill="{c_hi}" />
-      <!-- Rim highlights -->
-      <ellipse cx="19" cy="11" rx="6" ry="3.5" fill="{c_rim}" opacity="0.85" />
-      <ellipse cx="32" cy="14" rx="4.5" ry="2.5" fill="{c_rim}" opacity="0.65" />
-    </g>"""
-
-
-def build_crop_patch(x: int, y: int, crop_type: str) -> str:
-    """Detailed tilled soil bed with organic furrowed crops."""
-    cells = [
-        '<rect x="-4" y="-4" width="104" height="80" rx="6" fill="#593319" opacity="0.45" />'
-    ]
-    for row in range(3):
-        for col in range(4):
-            cx = col * 24
-            cy = row * 24
-            # Tilled rounded dirt tile
-            cells.append(f'<rect x="{cx}" y="{cy}" width="22" height="22" rx="4" fill="#6b3c1f" />')
-            cells.append(f'<rect x="{cx+2}" y="{cy+2}" width="18" height="17" rx="3" fill="#8c522c" />')
-            cells.append(f'<rect x="{cx+3}" y="{cy+6}" width="16" height="2" rx="1" fill="#5c3318" opacity="0.7" />')
-            cells.append(f'<rect x="{cx+3}" y="{cy+13}" width="16" height="2" rx="1" fill="#5c3318" opacity="0.7" />')
-
-            if crop_type == "parsnip":
-                cells.append(f'<ellipse cx="{cx+11}" cy="{cy+14}" rx="4" ry="5" fill="#fef3c7" />')
-                cells.append(f'<path d="M{cx+11},{cy+11} Q{cx+5},{cy+3} {cx+7},{cy+1} Q{cx+11},{cy+6} {cx+11},{cy+11} Z" fill="#16a34a" />')
-                cells.append(f'<path d="M{cx+11},{cy+11} Q{cx+17},{cy+3} {cx+15},{cy+1} Q{cx+11},{cy+6} {cx+11},{cy+11} Z" fill="#4ade80" />')
-            elif crop_type == "strawberry":
-                cells.append(f'<circle cx="{cx+11}" cy="{cy+9}" r="7" fill="#15803d" />')
-                cells.append(f'<circle cx="{cx+9}" cy="{cy+6}" r="5" fill="#22c55e" />')
-                cells.append(f'<circle cx="{cx+8}" cy="{cy+12}" r="3" fill="#ef4444" />')
-                cells.append(f'<circle cx="{cx+14}" cy="{cy+11}" r="2.8" fill="#dc2626" />')
-                cells.append(f'<circle cx="{cx+7.5}" cy="{cy+11}" r="0.7" fill="#fef08a" />')
-            elif crop_type == "pumpkin":
-                cells.append(f'<ellipse cx="{cx+11}" cy="{cy+12}" rx="8" ry="6.5" fill="#c2410c" />')
-                cells.append(f'<ellipse cx="{cx+11}" cy="{cy+12}" rx="6" ry="6" fill="#f97316" />')
-                cells.append(f'<ellipse cx="{cx+11}" cy="{cy+12}" rx="2.8" ry="6" fill="#fb923c" />')
-                cells.append(f'<rect x="{cx+10}" y="{cy+4}" width="2.5" height="4" rx="1" fill="#16a34a" />')
-            elif crop_type == "sunflower":
-                cells.append(f'<rect x="{cx+10}" y="{cy+10}" width="2.5" height="9" fill="#15803d" />')
-                cells.append(f'<ellipse cx="{cx+7}" cy="{cy+14}" rx="3.5" ry="2" fill="#22c55e" />')
-                cells.append(f'<circle cx="{cx+11}" cy="{cy+7}" r="6" fill="#facc15" />')
-                cells.append(f'<circle cx="{cx+11}" cy="{cy+7}" r="3.4" fill="#78350f" />')
-                cells.append(f'<circle cx="{cx+10}" cy="{cy+6}" r="1" fill="#d97706" />')
-    return f'<g transform="translate({x},{y})">{"".join(cells)}</g>'
-
-
-def build_lamp(x: int, y: int, lights_on: bool) -> str:
-    glass = "#fef08a" if lights_on else "#cbd5e1"
-    return f"""
-    <g transform="translate({x},{y})">
-      <ellipse cx="8" cy="40" rx="8" ry="3" fill="#0f172a" opacity="0.28" />
-      <rect x="6" y="13" width="4" height="27" fill="#334155" />
-      <rect x="7" y="13" width="1.5" height="27" fill="#64748b" />
-      <rect x="2" y="36" width="12" height="5" rx="1.5" fill="#1e293b" />
-      <!-- Lantern head -->
-      <path d="M1,5 L8,0 L15,5 Z" fill="#1e293b" />
-      <rect x="3" y="5" width="10" height="9" rx="2" fill="{glass}" stroke="#1e293b" stroke-width="1.5" />
-    </g>"""
-
-
-def build_weather_fx(weather: str, phase: str) -> str:
-    rng = random.Random(99)
-    if weather == "RAINY":
-        drops = []
-        for i in range(75):
-            rx = rng.randint(10, WIDTH - 10)
-            ry = rng.randint(-150, HEIGHT - 80)
-            dur = round(rng.uniform(0.8, 1.35), 2)
-            delay = round(rng.uniform(0.0, 1.4), 2)
-            drops.append(
-                f'<line x1="{rx}" y1="{ry}" x2="{rx-6}" y2="{ry+16}" stroke="#bae6fd" stroke-width="1.5" stroke-linecap="round" opacity="0.52">'
-                f'<animateTransform attributeName="transform" type="translate" values="0,0; -48,380" dur="{dur}s" begin="{delay}s" repeatCount="indefinite" />'
-                f'</line>'
-            )
-        # Water puddle ripples on river
-        ripples = []
-        for i in range(6):
-            px = 90 + i * 135
-            py = 830 + (i % 3) * 22
-            ripples.append(
-                f'<ellipse cx="{px}" cy="{py}" rx="4" ry="2" fill="none" stroke="#e0f2fe" stroke-width="1.2">'
-                f'<animate attributeName="rx" values="2;16" dur="1.6s" begin="{i*0.3}s" repeatCount="indefinite" />'
-                f'<animate attributeName="ry" values="1;6" dur="1.6s" begin="{i*0.3}s" repeatCount="indefinite" />'
-                f'<animate attributeName="opacity" values="0.8;0" dur="1.6s" begin="{i*0.3}s" repeatCount="indefinite" />'
-                f'</ellipse>'
-            )
-        return f'<g>{"".join(drops)}{"".join(ripples)}</g>'
-
-    if weather == "PETALS":
-        petals = []
-        cols = ["#fbcfe8", "#f9a8d4", "#f472b6", "#fde68a"]
-        for i in range(26):
-            py = rng.randint(60, HEIGHT - 60)
-            dur = round(rng.uniform(8.0, 14.0), 1)
-            delay = round(rng.uniform(0.0, 8.0), 1)
-            c = cols[i % len(cols)]
-            petals.append(
-                f'<ellipse cx="-14" cy="{py}" rx="4" ry="2.2" fill="{c}" opacity="0.9">'
-                f'<animate attributeName="cx" values="-14;{WIDTH+20}" dur="{dur}s" begin="{delay}s" repeatCount="indefinite" />'
-                f'<animate attributeName="cy" values="{py};{py+34};{py-10};{py+28}" dur="{dur}s" begin="{delay}s" repeatCount="indefinite" />'
-                f'</ellipse>'
-            )
-        return f'<g>{"".join(petals)}</g>'
-
-    if phase in ("EVENING", "NIGHT"):
-        coords = [
-            (95, 290), (260, 420), (410, 560), (540, 310), (740, 480),
-            (180, 740), (390, 890), (620, 770), (810, 680), (140, 960),
-            (510, 990), (760, 940),
-        ]
-        items = [
-            f'<circle class="ff{(i%4)+1}" cx="{fx}" cy="{fy}" r="2.6" fill="#d9f99d" filter="url(#softGlow)" />'
-            for i, (fx, fy) in enumerate(coords)
-        ]
-        return f'<g>{"".join(items)}</g>'
-
-    bcoords = [(160, 440, "#f472b6"), (350, 520, "#facc15"), (640, 410, "#38bdf8"), (260, 730, "#fb923c"), (710, 690, "#f472b6")]
-    items = []
-    for i, (bx, by, col) in enumerate(bcoords):
-        items.append(
-            f'<g class="ff{(i%4)+1}">'
-            f'<ellipse cx="{bx}" cy="{by}" rx="3.5" ry="2.5" fill="{col}" />'
-            f'<ellipse cx="{bx+5}" cy="{by}" rx="3.5" ry="2.5" fill="{col}" />'
-            f'<rect x="{bx+2}" y="{by-2}" width="1.5" height="4" fill="#1e293b" />'
-            f'</g>'
-        )
-    return f'<g>{"".join(items)}</g>'
-
-
-def build_chicken(x: int, y: int, body_col: str, shade_col: str, cls: str) -> str:
-    return f"""
-    <g class="{cls}" transform="translate({x},{y})">
-      <ellipse cx="9" cy="18" rx="8" ry="3" fill="#000000" opacity="0.2" />
-      <!-- Legs -->
-      <line x1="6" y1="14" x2="6" y2="18" stroke="#d97706" stroke-width="1.5" />
-      <line x1="12" y1="14" x2="12" y2="18" stroke="#d97706" stroke-width="1.5" />
-      <!-- Plump body -->
-      <ellipse cx="9" cy="10" rx="8.5" ry="6.5" fill="{body_col}" />
-      <path d="M5,11 Q9,14 14,10" fill="none" stroke="{shade_col}" stroke-width="1.5" />
-      <!-- Head & bobbing peck -->
-      <g class="peck">
-        <circle cx="14" cy="4" r="4.5" fill="{body_col}" />
-        <circle cx="14.5" cy="-1" r="2" fill="#ef4444" />
-        <circle cx="16.5" cy="-0.5" r="1.5" fill="#dc2626" />
-        <polygon points="18,3 22,4.5 18,6" fill="#f59e0b" />
-        <circle cx="15.5" cy="3.5" r="0.9" fill="#0f172a" />
-      </g>
-    </g>"""
-
-
-def generate_svg(now: datetime.datetime) -> str:
-    phase = get_phase(now.hour)
-    weather = get_weather(now)
-    season = get_season(now.month)
-    lights_on = phase in ("EVENING", "NIGHT")
-    time_12 = now.strftime("%I:%M %p").lstrip("0")
-    day_abbr = now.strftime("%a.")
-    day_num = now.day
-
-    overlay_map = {
-        "MORNING": ("#fde68a", "0.09"),
-        "DAY": ("#ffffff", "0.0"),
-        "EVENING": ("#9a3412", "0.26"),
-        "NIGHT": ("#060926", "0.56"),
+def fetch_github_stats(username: str):
+    """Fetches real GitHub stats when online; falls back gracefully offline."""
+    stats = {
+        "commits": 3927,
+        "repos": 2,
+        "stars": 0,
+        "followers": 0,
     }
-    ov_color, ov_op = overlay_map[phase]
-    if weather == "RAINY" and phase == "DAY":
-        ov_color, ov_op = "#1e3a5f", "0.22"
+    proto = "https" + "://"
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    headers = {
+        "User-Agent": "TanPPhat-World-Generator",
+        "Accept": "application/vnd.github+json",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
 
-    win_col = "url(#winWarm)" if lights_on else "url(#winDay)"
-    weather_icon = {"SUNNY": "☀", "PETALS": "🌸", "RAINY": "🌧"}[weather]
-    phase_icon = {"MORNING": "🌅", "DAY": "☀", "EVENING": "🌇", "NIGHT": "🌙"}[phase]
+    try:
+        req = urllib.request.Request(f"{proto}api.github.com/users/{username}", headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data.get("public_repos"), int):
+                stats["repos"] = data["public_repos"]
+            if isinstance(data.get("followers"), int):
+                stats["followers"] = data["followers"]
+    except Exception:
+        pass
 
-    # Lush border trees (mixing lush green + accent blossom trees for beauty)
-    border_trees = (
-        build_tree(8, 14, 0) + build_tree(58, 4, 1) + build_tree(116, 12, 2)
-        + build_tree(176, 6, 0) + build_tree(236, 12, 1) + build_tree(298, 4, 0)
-        + build_tree(358, 12, 1) + build_tree(418, 6, 2) + build_tree(478, 12, 0)
-        + build_tree(538, 4, 1) + build_tree(598, 12, 0) + build_tree(658, 6, 1)
-        + build_tree(4, 252, 1) + build_tree(4, 520, 0) + build_tree(6, 646, 2)
-        + build_tree(842, 260, 0) + build_tree(844, 580, 1) + build_tree(840, 956, 0)
-        + build_tree(14, 968, 0) + build_tree(78, 982, 2) + build_tree(776, 976, 1)
-    )
-
-    lamps = (
-        build_lamp(256, 318, lights_on)
-        + build_lamp(554, 318, lights_on)
-        + build_lamp(554, 650, lights_on)
-        + build_lamp(374, 736, lights_on)
-        + build_lamp(526, 736, lights_on)
-    )
-
-    night_lights = ""
-    if lights_on:
-        night_lights = """
-        <g>
-          <circle cx="148" cy="218" r="64" fill="url(#warmGlow)" />
-          <circle cx="256" cy="218" r="64" fill="url(#warmGlow)" />
-          <circle cx="508" cy="206" r="78" fill="url(#greenhouseGlow)" />
-          <circle cx="770" cy="186" r="78" fill="url(#arcaneGlow)" />
-          <circle cx="672" cy="588" r="56" fill="url(#warmGlow)" />
-          <circle cx="776" cy="588" r="66" fill="url(#fireGlow)" />
-          <circle cx="236" cy="952" r="74" fill="url(#fireGlow)" />
-          <circle cx="264" cy="328" r="54" fill="url(#warmGlow)" />
-          <circle cx="562" cy="328" r="54" fill="url(#warmGlow)" />
-          <circle cx="562" cy="660" r="54" fill="url(#warmGlow)" />
-          <circle cx="382" cy="746" r="54" fill="url(#warmGlow)" />
-          <circle cx="534" cy="746" r="54" fill="url(#warmGlow)" />
-        </g>"""
-
-    # Grass texture & wildflowers
-    rng_g = random.Random(2026)
-    grass_details = []
-    for _ in range(110):
-        gx = rng_g.randint(24, WIDTH - 24)
-        gy = rng_g.randint(92, HEIGHT - 24)
-        if 782 <= gy <= 908:
-            continue
-        grass_details.append(
-            f'<path d="M{gx},{gy} l-2,-4 M{gx+2},{gy} l0,-5 M{gx+4},{gy} l2,-4" '
-            f'stroke="#3d8740" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />'
+    try:
+        req = urllib.request.Request(
+            f"{proto}api.github.com/users/{username}/repos?per_page=100",
+            headers=headers,
         )
-    flower_cols = ["#facc15", "#f472b6", "#ffffff", "#60a5fa", "#fb923c"]
-    for i in range(32):
-        fx = rng_g.randint(44, WIDTH - 44)
-        fy = rng_g.randint(112, HEIGHT - 34)
-        if 778 <= fy <= 912 or (72 <= fx <= 510 and 385 <= fy <= 655):
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            repos = json.loads(resp.read().decode("utf-8"))
+            if isinstance(repos, list):
+                stats["stars"] = sum(r.get("stargazers_count", 0) for r in repos if isinstance(r, dict))
+    except Exception:
+        pass
+
+    if token:
+        try:
+            gql = json.dumps(
+                {
+                    "query": """
+                    query($login: String!) {
+                      user(login: $login) {
+                        contributionsCollection {
+                          contributionCalendar {
+                            totalContributions
+                          }
+                        }
+                      }
+                    }
+                    """,
+                    "variables": {"login": username},
+                }
+            ).encode("utf-8")
+            gql_headers = dict(headers)
+            gql_headers["Content-Type"] = "application/json"
+            req = urllib.request.Request(f"{proto}api.github.com/graphql", data=gql, headers=gql_headers)
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                gdata = json.loads(resp.read().decode("utf-8"))
+                total = (
+                    gdata.get("data", {})
+                    .get("user", {})
+                    .get("contributionsCollection", {})
+                    .get("contributionCalendar", {})
+                    .get("totalContributions")
+                )
+                if isinstance(total, int) and total > 0:
+                    stats["commits"] = total
+        except Exception:
+            pass
+
+    return stats
+
+
+VOXEL_FONT = {
+    "T": [
+        "11111",
+        "00100",
+        "00100",
+        "00100",
+        "00100",
+    ],
+    "A": [
+        "01110",
+        "10001",
+        "11111",
+        "10001",
+        "10001",
+    ],
+    "N": [
+        "10001",
+        "11001",
+        "10101",
+        "10011",
+        "10001",
+    ],
+    "P": [
+        "11110",
+        "10001",
+        "11110",
+        "10000",
+        "10000",
+    ],
+    "H": [
+        "10001",
+        "10001",
+        "11111",
+        "10001",
+        "10001",
+    ],
+    ".": [
+        "00",
+        "00",
+        "00",
+        "11",
+        "11",
+    ],
+}
+
+
+def draw_voxel_word(word: str, start_x: float, start_y: float, cell: float = 13.0, depth: float = 5.5) -> str:
+    """Renders 3D extruded Lego-brick letters with crisp front/right/bottom bevels."""
+    parts = []
+    cursor_x = start_x
+
+    for ch in word:
+        grid = VOXEL_FONT.get(ch)
+        if not grid:
+            cursor_x += cell * 2
             continue
-        fc = flower_cols[i % len(flower_cols)]
-        grass_details.append(f'<circle cx="{fx}" cy="{fy}" r="3.2" fill="{fc}" />')
-        grass_details.append(f'<circle cx="{fx}" cy="{fy}" r="1.4" fill="#fef08a" />')
+        is_dot = ch == "."
+        rows = len(grid)
+        cols = len(grid[0])
 
-    # Stepping pebbles along dirt roads
-    pebbles = []
-    for i in range(42):
-        px = rng_g.randint(80, 810)
-        py = rng_g.choice([rng_g.randint(334, 366), rng_g.randint(682, 712)])
-        pebbles.append(f'<ellipse cx="{px}" cy="{py}" rx="6" ry="3.5" fill="#e6c391" opacity="0.6" />')
+        for r in range(rows):
+            for c in range(cols - 1, -1, -1):
+                if grid[r][c] != "1":
+                    continue
+                bx = cursor_x + c * cell
+                by = start_y + r * cell
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="TanPPhat Stardew Valley High-Detail Living 2D World">
+                if is_dot:
+                    c_front, c_side, c_bot, c_hi = "#ef4444", "#b91c1c", "#7f1d1d", "#fca5a5"
+                else:
+                    if r == 0:
+                        c_front, c_side, c_bot, c_hi = "#f8fafc", "#cbd5e1", "#94a3b8", "#ffffff"
+                    elif r <= 2:
+                        c_front, c_side, c_bot, c_hi = "#e2e8f0", "#94a3b8", "#64748b", "#f8fafc"
+                    else:
+                        c_front, c_side, c_bot, c_hi = "#cbd5e1", "#64748b", "#475569", "#e2e8f0"
+
+                gap = 0.7
+                w = cell - gap
+                h = cell - gap
+                dx = depth
+                dy = depth * 0.72
+
+                bot_pts = f"{bx:.1f},{by+h:.1f} {bx+w:.1f},{by+h:.1f} {bx+w+dx:.1f},{by+h+dy:.1f} {bx+dx:.1f},{by+h+dy:.1f}"
+                side_pts = f"{bx+w:.1f},{by:.1f} {bx+w+dx:.1f},{by+dy:.1f} {bx+w+dx:.1f},{by+h+dy:.1f} {bx+w:.1f},{by+h:.1f}"
+
+                cls = "live-dot" if is_dot else "brick-cell"
+                parts.append(
+                    f'<g class="{cls}">'
+                    f'<polygon points="{bot_pts}" fill="{c_bot}"/>'
+                    f'<polygon points="{side_pts}" fill="{c_side}"/>'
+                    f'<rect x="{bx:.1f}" y="{by:.1f}" width="{w:.1f}" height="{h:.1f}" rx="1.2" fill="{c_front}" stroke="#0f172a" stroke-opacity="0.35" stroke-width="0.6"/>'
+                    f'<rect x="{bx+1.4:.1f}" y="{by+1.2:.1f}" width="{w-3.0:.1f}" height="2.0" rx="0.8" fill="{c_hi}" opacity="0.85"/>'
+                    f"</g>"
+                )
+
+        cursor_x += (cols + 0.9) * cell
+
+    return "\n".join(parts)
+
+
+def draw_voxel_character(
+    gx: float,
+    gy: float,
+    gz: float,
+    ox: float,
+    oy: float,
+    coat_top: str,
+    coat_left: str,
+    coat_right: str,
+    hat_top: str,
+    hat_left: str,
+    hat_right: str,
+    skin_top: str = "#fde68a",
+    skin_left: str = "#fcd34d",
+    skin_right: str = "#f59e0b",
+    is_cat_santa: bool = False,
+    bounce_cls: str = "crowd-bob",
+    delay: float = 0.0,
+) -> str:
+    """Draws an isometric 3D Lego/Voxel character on the baseplate."""
+    parts = [f'<g class="{bounce_cls}" style="animation-delay:{delay:.2f}s">']
+    parts.append(iso_box(gx + 0.12, gy + 0.12, gz, 0.72, 0.72, 0.45, ox, oy, "#334155", "#1e293b", "#0f172a"))
+    parts.append(iso_box(gx + 0.06, gy + 0.06, gz + 0.45, 0.84, 0.84, 0.78, ox, oy, coat_top, coat_left, coat_right))
+    if is_cat_santa:
+        parts.append(iso_box(gx + 0.04, gy + 0.04, gz + 1.15, 0.88, 0.88, 0.22, ox, oy, "#ef4444", "#dc2626", "#991b1b"))
+        parts.append(iso_box(gx + 0.1, gy + 0.1, gz + 1.37, 0.76, 0.76, 0.68, ox, oy, "#e5e7eb", "#d1d5db", "#9ca3af"))
+        ex1, ey1 = iso_pt(gx + 0.3, gy + 0.87, gz + 1.72, ox, oy)
+        ex2, ey2 = iso_pt(gx + 0.62, gy + 0.87, gz + 1.72, ox, oy)
+        parts.append(f'<circle cx="{ex1:.1f}" cy="{ey1:.1f}" r="1.5" fill="#0f172a"/>')
+        parts.append(f'<circle cx="{ex2:.1f}" cy="{ey2:.1f}" r="1.5" fill="#0f172a"/>')
+        parts.append(iso_box(gx + 0.06, gy + 0.06, gz + 2.02, 0.84, 0.84, 0.2, ox, oy, "#ffffff", "#e2e8f0", "#cbd5e1"))
+        parts.append(iso_box(gx + 0.16, gy + 0.16, gz + 2.22, 0.64, 0.64, 0.34, ox, oy, "#ef4444", "#dc2626", "#991b1b"))
+        parts.append(iso_box(gx + 0.28, gy + 0.28, gz + 2.56, 0.4, 0.4, 0.28, ox, oy, "#f87171", "#dc2626", "#991b1b"))
+        parts.append(iso_box(gx + 0.36, gy + 0.36, gz + 2.84, 0.24, 0.24, 0.22, ox, oy, "#ffffff", "#f1f5f9", "#cbd5e1"))
+    else:
+        parts.append(iso_box(gx + 0.12, gy + 0.12, gz + 1.23, 0.72, 0.72, 0.62, ox, oy, skin_top, skin_left, skin_right))
+        parts.append(iso_box(gx + 0.08, gy + 0.08, gz + 1.82, 0.8, 0.8, 0.3, ox, oy, hat_top, hat_left, hat_right))
+    parts.append("</g>")
+    return "\n".join(parts)
+
+
+def build_isometric_village(ox: float, oy: float) -> str:
+    """Builds the centerpiece 12x12 studded isometric Christmas Discord Stage & Village."""
+    parts = []
+    N = 12
+
+    # Baseplate drop shadow
+    sp0 = iso_pt(0, 0, -0.3, ox, oy + 14)
+    sp1 = iso_pt(N, 0, -0.3, ox, oy + 14)
+    sp2 = iso_pt(N, N, -0.3, ox, oy + 14)
+    sp3 = iso_pt(0, N, -0.3, ox, oy + 14)
+    parts.append(f'<polygon points="{pts_str([sp0, sp1, sp2, sp3])}" fill="#000000" opacity="0.55"/>')
+
+    # Main 12x12 Isometric Baseplate
+    parts.append(
+        iso_box(0, 0, -0.55, N, N, 0.55, ox, oy, "#343642", "#22242d", "#171820", stroke="#111218", stroke_w=0.8)
+    )
+
+    # Studs + snowy corner patches
+    for gx in range(N):
+        for gy in range(N):
+            is_snow = (gx < 4 and gy < 5) or (gx < 3 and gy > 8) or (gx > 8 and gy > 9)
+            cx, cy = iso_pt(gx + 0.5, gy + 0.5, 0.0, ox, oy)
+            if is_snow:
+                p0 = iso_pt(gx, gy, 0.02, ox, oy)
+                p1 = iso_pt(gx + 1, gy, 0.02, ox, oy)
+                p2 = iso_pt(gx + 1, gy + 1, 0.02, ox, oy)
+                p3 = iso_pt(gx, gy + 1, 0.02, ox, oy)
+                parts.append(f'<polygon points="{pts_str([p0, p1, p2, p3])}" fill="#dbeafe" opacity="0.88"/>')
+                parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy - 0.5:.1f}" rx="4.2" ry="2.2" fill="#eff6ff" opacity="0.9"/>')
+            else:
+                parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy + 0.9:.1f}" rx="4.2" ry="2.2" fill="#1c1e26" opacity="0.8"/>')
+                parts.append(f'<ellipse cx="{cx:.1f}" cy="{cy - 0.4:.1f}" rx="4.2" ry="2.2" fill="#464959"/>')
+
+    # Festive front entry tile
+    parts.append(iso_box(4.8, 9.2, 0.0, 1.8, 1.8, 0.12, ox, oy, "#f8fafc", "#cbd5e1", "#94a3b8"))
+    parts.append(iso_box(5.2, 9.6, 0.12, 1.0, 1.0, 0.08, ox, oy, "#ef4444", "#b91c1c", "#7f1d1d"))
+
+    # 1. BACK-LEFT: Cozy Snow-Topped Discord Lodge + Rua-Bot Crystal
+    parts.append(iso_box(0.5, 0.6, 0.0, 3.6, 3.2, 0.45, ox, oy, "#64748b", "#475569", "#334155"))
+    parts.append(iso_box(0.7, 0.8, 0.45, 3.2, 2.8, 2.1, ox, oy, "#92400e", "#78350f", "#5c280b"))
+    parts.append(iso_box(3.85, 1.5, 1.05, 0.12, 1.1, 0.85, ox, oy, "#fef08a", "#fbbf24", "#fde047"))
+    parts.append(iso_box(1.5, 3.55, 1.05, 1.1, 0.12, 0.85, ox, oy, "#fef08a", "#fde047", "#f59e0b"))
+    parts.append(iso_box(0.4, 0.5, 2.55, 3.8, 3.4, 0.48, ox, oy, "#f8fafc", "#cbd5e1", "#94a3b8"))
+    parts.append(iso_box(0.85, 0.95, 3.03, 2.9, 2.5, 0.48, ox, oy, "#ffffff", "#e2e8f0", "#cbd5e1"))
+    parts.append(iso_box(1.35, 1.45, 3.51, 1.9, 1.5, 0.42, ox, oy, "#ffffff", "#f1f5f9", "#cbd5e1"))
+    parts.append(iso_box(1.0, 1.0, 3.2, 0.65, 0.65, 1.25, ox, oy, "#991b1b", "#7f1d1d", "#450a0a"))
+    smx, smy = iso_pt(1.3, 1.3, 4.6, ox, oy)
+    parts.append(f'<circle class="smoke-puff" cx="{smx:.1f}" cy="{smy:.1f}" r="4.5" fill="#e2e8f0" opacity="0.45" style="animation-delay:0s"/>')
+    parts.append(f'<circle class="smoke-puff" cx="{smx+4:.1f}" cy="{smy-8:.1f}" r="6.0" fill="#cbd5e1" opacity="0.32" style="animation-delay:1.4s"/>')
+
+    # Levitating Cyan Rua-Bot Crystal
+    parts.append('<g class="crystal-float">')
+    parts.append(iso_box(2.0, 1.9, 4.45, 0.72, 0.72, 0.72, ox, oy, "#67e8f9", "#06b6d4", "#0e7490"))
+    parts.append(iso_box(2.18, 2.08, 5.17, 0.36, 0.36, 0.36, ox, oy, "#cffafe", "#22d3ee", "#0891b2"))
+    parts.append("</g>")
+
+    # 2. BACK-RIGHT: Christmas Concert Stage + LED Equalizer + DJ TanPPhat
+    parts.append(iso_box(5.2, 0.8, 0.0, 6.2, 4.6, 0.7, ox, oy, "#dc2626", "#991b1b", "#7f1d1d"))
+    parts.append(iso_box(5.4, 1.0, 0.7, 5.8, 4.2, 0.15, ox, oy, "#ef4444", "#b91c1c", "#7f1d1d"))
+    parts.append(iso_box(5.5, 0.9, 0.85, 5.5, 0.45, 3.85, ox, oy, "#1e293b", "#0f172a", "#020617"))
+
+    eq_colors = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#38bdf8", "#a855f7", "#ec4899", "#facc15"]
+    for i, col in enumerate(eq_colors):
+        bx = 5.9 + i * 0.62
+        h = 1.1 + (i % 3) * 0.55
+        delay = (i * 0.19) % 1.2
+        parts.append(f'<g class="eq-bar" style="animation-delay:{delay:.2f}s">')
+        parts.append(iso_box(bx, 1.32, 1.15, 0.42, 0.14, h, ox, oy, col, col, "#1e1b4b"))
+        parts.append("</g>")
+
+    # Twin Studio Speakers
+    for sp_x, sp_y in [(4.9, 1.4), (10.3, 3.8)]:
+        parts.append(iso_box(sp_x, sp_y, 0.7, 1.05, 1.05, 2.35, ox, oy, "#334155", "#1e293b", "#0f172a"))
+        wx, wy = iso_pt(sp_x + 0.52, sp_y + 1.06, 2.25, ox, oy)
+        wx2, wy2 = iso_pt(sp_x + 0.52, sp_y + 1.06, 1.35, ox, oy)
+        parts.append(f'<circle cx="{wx:.1f}" cy="{wy:.1f}" r="4.8" fill="#09090b" stroke="#64748b" stroke-width="1.2"/>')
+        parts.append(f'<circle cx="{wx:.1f}" cy="{wy:.1f}" r="2.2" fill="#94a3b8"/>')
+        parts.append(f'<circle cx="{wx2:.1f}" cy="{wy2:.1f}" r="5.6" fill="#09090b" stroke="#64748b" stroke-width="1.2"/>')
+        parts.append(f'<circle cx="{wx2:.1f}" cy="{wy2:.1f}" r="2.6" fill="#ef4444"/>')
+
+    # DJ TanPPhat on Stage
+    parts.append(
+        draw_voxel_character(
+            7.6, 2.1, 0.85, ox, oy,
+            coat_top="#ef4444", coat_left="#dc2626", coat_right="#991b1b",
+            hat_top="#ef4444", hat_left="#dc2626", hat_right="#991b1b",
+            is_cat_santa=True, bounce_cls="dj-bounce", delay=0.0
+        )
+    )
+
+    # DJ Booth Console
+    parts.append(iso_box(6.9, 3.3, 0.85, 2.3, 0.9, 1.05, ox, oy, "#334155", "#1e293b", "#0f172a"))
+    parts.append(iso_box(7.1, 3.45, 1.9, 0.75, 0.6, 0.08, ox, oy, "#38bdf8", "#0284c7", "#0369a1"))
+    parts.append(iso_box(8.15, 3.45, 1.9, 0.75, 0.6, 0.08, ox, oy, "#facc15", "#eab308", "#a16207"))
+    djx, djy = iso_pt(8.05, 4.22, 1.25, ox, oy)
+    parts.append(
+        f'<g transform="translate({djx:.1f},{djy:.1f}) skewY(28)">'
+        f'<text x="0" y="0" fill="#f8fafc" font-family="ui-monospace,Consolas,monospace" '
+        f'font-size="8.5" font-weight="900" text-anchor="middle">NOEL</text>'
+        f"</g>"
+    )
+
+    # Floating Nameplate above DJ TanPPhat
+    npx, npy = iso_pt(8.1, 1.4, 4.85, ox, oy)
+    parts.append(
+        f'<g class="badge-float">'
+        f'<rect x="{npx - 50:.1f}" y="{npy - 13:.1f}" width="100" height="22" rx="6" fill="#0f0b10" stroke="#facc15" stroke-width="1.3"/>'
+        f'<text x="{npx:.1f}" y="{npy + 1.5:.1f}" fill="#fef08a" font-family="ui-monospace,Consolas,monospace" '
+        f'font-size="10.5" font-weight="800" text-anchor="middle">★ @TanPPhat</text>'
+        f"</g>"
+    )
+
+    # 3. CENTER-LEFT: Giant Voxel Christmas Tree + Twinkling Lights + Gifts
+    parts.append(iso_box(1.75, 5.75, 0.0, 0.7, 0.7, 0.85, ox, oy, "#78350f", "#5c280b", "#451a03"))
+    parts.append(iso_box(0.8, 4.8, 0.85, 2.6, 2.6, 0.75, ox, oy, "#16a34a", "#15803d", "#14532d"))
+    parts.append(iso_box(1.1, 5.1, 1.6, 2.0, 2.0, 0.72, ox, oy, "#22c55e", "#16a34a", "#166534"))
+    parts.append(iso_box(1.4, 5.4, 2.32, 1.4, 1.4, 0.65, ox, oy, "#4ade80", "#22c55e", "#15803d"))
+    parts.append(iso_box(1.7, 5.7, 2.97, 0.8, 0.8, 0.55, ox, oy, "#86efac", "#4ade80", "#16a34a"))
+    parts.append(iso_box(1.88, 5.88, 3.55, 0.44, 0.44, 0.44, ox, oy, "#fef08a", "#facc15", "#ca8a04"))
+
+    lights = [
+        (1.0, 7.3, 1.35, "#ef4444", 0.0),
+        (2.4, 7.3, 1.25, "#facc15", 0.4),
+        (3.3, 6.2, 1.3, "#38bdf8", 0.8),
+        (1.3, 7.0, 2.05, "#facc15", 0.6),
+        (2.8, 6.8, 2.1, "#f43f5e", 1.1),
+        (1.7, 6.7, 2.75, "#38bdf8", 0.2),
+        (2.6, 6.1, 2.7, "#fef08a", 0.9),
+    ]
+    for lx, ly, lz, lc, ld in lights:
+        sx, sy = iso_pt(lx, ly, lz, ox, oy)
+        parts.append(
+            f'<circle class="tree-light" cx="{sx:.1f}" cy="{sy:.1f}" r="2.7" fill="{lc}" style="animation-delay:{ld:.1f}s"/>'
+        )
+
+    parts.append(iso_box(0.5, 7.4, 0.0, 0.72, 0.72, 0.62, ox, oy, "#ef4444", "#dc2626", "#991b1b"))
+    parts.append(iso_box(1.4, 7.8, 0.0, 0.68, 0.68, 0.52, ox, oy, "#38bdf8", "#0284c7", "#0369a1"))
+    parts.append(iso_box(2.9, 7.5, 0.0, 0.65, 0.65, 0.58, ox, oy, "#facc15", "#eab308", "#a16207"))
+
+    # 4. CENTER: Cozy Voxel Bonfire / Lo Suoi + Animated Flames & Embers
+    parts.append(iso_box(4.4, 5.5, 0.0, 1.5, 1.5, 0.28, ox, oy, "#64748b", "#475569", "#334155"))
+    fx, fy = iso_pt(5.15, 6.25, 0.35, ox, oy)
+    parts.append(f'<ellipse cx="{fx:.1f}" cy="{fy+2:.1f}" rx="34" ry="18" fill="url(#fireGlow)"/>')
+    parts.append(iso_box(4.65, 5.75, 0.25, 1.0, 1.0, 0.22, ox, oy, "#78350f", "#451a03", "#290e02"))
+    parts.append('<g class="flame-flicker">')
+    parts.append(iso_box(4.78, 5.88, 0.45, 0.74, 0.74, 0.68, ox, oy, "#fb923c", "#f97316", "#ea580c"))
+    parts.append(iso_box(4.92, 6.02, 1.05, 0.46, 0.46, 0.55, ox, oy, "#fef08a", "#facc15", "#eab308"))
+    parts.append("</g>")
+    for ex_off, edelay in [(-6, 0.0), (5, 0.7), (-2, 1.4), (8, 2.1)]:
+        parts.append(
+            f'<rect class="ember-rise" x="{fx + ex_off:.1f}" y="{fy - 14:.1f}" width="2.8" height="2.8" rx="0.6" '
+            f'fill="#fde047" style="animation-delay:{edelay:.1f}s"/>'
+        )
+
+    # 5. DISCORD CROWD (Bouncing Voxel Members)
+    crowd = [
+        (6.4, 5.7, "#38bdf8", "#0284c7", "#0369a1", "#facc15", "#eab308", "#ca8a04", 0.0),
+        (7.9, 5.9, "#a855f7", "#9333ea", "#6b21a8", "#f472b6", "#db2777", "#9d174d", 0.25),
+        (9.3, 6.1, "#22c55e", "#16a34a", "#15803d", "#ef4444", "#dc2626", "#991b1b", 0.5),
+        (6.9, 7.3, "#fb923c", "#ea580c", "#c2410c", "#38bdf8", "#0284c7", "#0369a1", 0.15),
+        (8.4, 7.6, "#ec4899", "#db2777", "#9d174d", "#fef08a", "#eab308", "#a16207", 0.4),
+        (9.8, 7.8, "#14b8a6", "#0d9488", "#115e59", "#f8fafc", "#cbd5e1", "#94a3b8", 0.65),
+        (3.8, 8.2, "#f43f5e", "#e11d48", "#9f1239", "#475569", "#334155", "#1e293b", 0.3),
+        (7.7, 9.2, "#6366f1", "#4f46e5", "#3730a3", "#fb923c", "#ea580c", "#9a3412", 0.55),
+    ]
+    crowd.sort(key=lambda c: c[0] + c[1])
+    for gx, gy, ct, cl, cr, ht, hl, hr, dly in crowd:
+        parts.append(draw_voxel_character(gx, gy, 0.0, ox, oy, ct, cl, cr, ht, hl, hr, delay=dly))
+
+    return "\n".join(parts)
+
+
+def build_bottom_left_card() -> str:
+    """Bento Card 1: 'The Discord Village' (Vinyl + Tracklist style)."""
+    x, y, w, h = 14, 504, 458, 240
+    parts = [
+        f'<g transform="translate({x},{y})">',
+        f'<rect width="{w}" height="{h}" rx="16" fill="#130f15" stroke="#2c2430" stroke-width="1.2"/>',
+        '<circle cx="152" cy="122" r="56" fill="#18181b" stroke="#27272a" stroke-width="2"/>',
+        '<circle cx="152" cy="122" r="46" fill="none" stroke="#3f3f46" stroke-width="0.8" opacity="0.6"/>',
+        '<circle cx="152" cy="122" r="36" fill="none" stroke="#3f3f46" stroke-width="0.8" opacity="0.5"/>',
+        '<circle cx="152" cy="122" r="20" fill="#dc2626"/>',
+        '<circle cx="152" cy="122" r="5" fill="#09090b"/>',
+        '<rect x="20" y="52" width="128" height="140" rx="10" fill="url(#albumBg)" stroke="#4c1d28" stroke-width="1.4"/>',
+        '<text x="30" y="70" fill="#fef2f2" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="900">TANPPHAT</text>',
+        '<rect x="108" y="59" width="31" height="14" rx="4" fill="#ef4444"/>',
+        '<text x="123.5" y="69" fill="#ffffff" font-family="ui-monospace,Consolas,monospace" font-size="8" font-weight="800" text-anchor="middle">LIVE</text>',
+        '<g transform="translate(84, 152) scale(1.15)">',
+        draw_voxel_character(
+            -0.5, -0.5, 0.0, 0, 0,
+            coat_top="#ef4444", coat_left="#dc2626", coat_right="#991b1b",
+            hat_top="#ef4444", hat_left="#dc2626", hat_right="#991b1b",
+            is_cat_santa=True, bounce_cls="dj-bounce", delay=0.2
+        ),
+        "</g>",
+        '<text x="220" y="36" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="14.5" font-weight="800">The Discord Village</text>',
+        '<text x="440" y="36" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="10" text-anchor="end">5 zones</text>',
+    ]
+
+    zones = [
+        ("▶", "Xưởng Quản Gia Noel", True),
+        ("02", "Hiên Nhà Giáng Sinh", False),
+        ("03", "Góc Tụ Họp Giáng Sinh", False),
+        ("04", "Đêm Hội Bên Lò Sưởi", False),
+        ("05", "Dãy Phòng Yên Tĩnh", False),
+    ]
+    for i, (num, label, active) in enumerate(zones):
+        ry = 52 + i * 33
+        bg = "#b91c1c" if active else "#1c1720"
+        fg = "#ffffff" if active else "#cbd5e1"
+        num_fg = "#fef08a" if active else "#64748b"
+        parts.append(f'<rect x="220" y="{ry}" width="222" height="27" rx="6" fill="{bg}"/>')
+        parts.append(
+            f'<text x="232" y="{ry + 17.5}" fill="{num_fg}" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="800">{num}</text>'
+        )
+        parts.append(
+            f'<text x="252" y="{ry + 17.5}" fill="{fg}" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="600">{label}</text>'
+        )
+        for b in range(6):
+            bh = 4 + ((i * 3 + b * 5) % 10)
+            bx = 408 + b * 4.5
+            bar_col = "#fecaca" if active else "#475569"
+            parts.append(
+                f'<rect x="{bx:.1f}" y="{ry + 20 - bh:.1f}" width="2.4" height="{bh}" rx="1" fill="{bar_col}" opacity="0.85"/>'
+            )
+
+    parts.append("</g>")
+    return "\n".join(parts)
+
+
+def build_bottom_right_card() -> str:
+    """Bento Card 2: 'Enter the Live Village' (Isometric stepping stones -> PLAY)."""
+    x, y, w, h = 488, 504, 458, 240
+    parts = [
+        f'<g transform="translate({x},{y})">',
+        f'<rect width="{w}" height="{h}" rx="16" fill="#130f15" stroke="#2c2430" stroke-width="1.2"/>',
+        '<text x="22" y="36" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="14.5" font-weight="800">Enter the Live Village</text>',
+        '<text x="22" y="54" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11">Click anywhere on this profile to open tanpphat.github.io</text>',
+    ]
+
+    steps = [
+        ("01", "Cổng Thông", "Welcome", "#475569", "#334155", "#1e293b", "#ef4444"),
+        ("02", "Rùa-Bot", "Workshop", "#38bdf8", "#0284c7", "#0369a1", "#22d3ee"),
+        ("03", "Sảnh Cacao", "Hangout", "#22c55e", "#16a34a", "#15803d", "#4ade80"),
+        ("04", "Radio Mixi", "Voice Stage", "#a855f7", "#9333ea", "#6b21a8", "#f472b6"),
+        ("PLAY", "Vào Làng!", "60 FPS Map", "#facc15", "#eab308", "#ca8a04", "#ef4444"),
+    ]
+    for i, (code, title, sub, ct, cl, cr, flag_col) in enumerate(steps):
+        sx = 56 + i * 86
+        sy = 148 - i * 10
+        if i < len(steps) - 1:
+            parts.append(
+                f'<line x1="{sx + 24}" y1="{sy - 2}" x2="{sx + 62}" y2="{sy - 12}" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 4"/>'
+            )
+        parts.append(f'<g transform="translate({sx},{sy}) scale(0.85)">')
+        parts.append(iso_box(-1.0, -1.0, 0.0, 2.0, 2.0, 0.55, 0, 0, ct, cl, cr, stud=True))
+        if i == 4:
+            parts.append(
+                draw_voxel_character(
+                    -0.45, -0.45, 0.55, 0, 0,
+                    coat_top="#ef4444", coat_left="#dc2626", coat_right="#991b1b",
+                    hat_top="#ef4444", hat_left="#dc2626", hat_right="#991b1b",
+                    is_cat_santa=True, bounce_cls="dj-bounce", delay=0.1
+                )
+            )
+        else:
+            fx, fy = iso_pt(0.4, -0.4, 0.55, 0, 0)
+            parts.append(f'<line x1="{fx:.1f}" y1="{fy:.1f}" x2="{fx:.1f}" y2="{fy-24:.1f}" stroke="#cbd5e1" stroke-width="2"/>')
+            parts.append(f'<polygon points="{fx:.1f},{fy-24:.1f} {fx+14:.1f},{fy-19:.1f} {fx:.1f},{fy-14:.1f}" fill="{flag_col}"/>')
+        parts.append("</g>")
+
+        badge_bg = "#ef4444" if i == 4 else "#1e1b24"
+        badge_fg = "#ffffff" if i == 4 else "#e2e8f0"
+        parts.append(f'<rect x="{sx - 20}" y="{sy + 26}" width="40" height="16" rx="4" fill="{badge_bg}"/>')
+        parts.append(
+            f'<text x="{sx}" y="{sy + 37.5}" fill="{badge_fg}" font-family="ui-monospace,Consolas,monospace" font-size="9.5" font-weight="800" text-anchor="middle">{code}</text>'
+        )
+        parts.append(
+            f'<text x="{sx}" y="{sy + 54}" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="10.5" font-weight="700" text-anchor="middle">{title}</text>'
+        )
+        parts.append(
+            f'<text x="{sx}" y="{sy + 67}" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="9" text-anchor="middle">{sub}</text>'
+        )
+
+    # Festive red studded Lego bottom bar
+    parts.append('<rect x="16" y="226" width="426" height="10" rx="4" fill="#dc2626"/>')
+    for sx in range(28, 434, 18):
+        parts.append(f'<rect x="{sx}" y="223" width="10" height="4" rx="1.5" fill="#ef4444"/>')
+
+    parts.append("</g>")
+    return "\n".join(parts)
+
+
+def build_snowfall() -> str:
+    """28 animated CSS snowflakes drifting across the Hero scene."""
+    rng = random.Random(20261222)
+    flakes = []
+    for _ in range(28):
+        cx = rng.randint(24, 936)
+        r = rng.uniform(1.4, 3.0)
+        dur = rng.uniform(6.0, 12.5)
+        delay = rng.uniform(-12.0, 0.0)
+        op = rng.uniform(0.35, 0.85)
+        flakes.append(
+            f'<circle class="snow-flake" cx="{cx}" cy="12" r="{r:.1f}" fill="#f8fafc" opacity="{op:.2f}" '
+            f'style="animation-duration:{dur:.2f}s; animation-delay:{delay:.2f}s"/>'
+        )
+    return "\n".join(flakes)
+
+
+def generate_svg() -> str:
+    now = get_vietnam_now()
+    stats = fetch_github_stats(GITHUB_USER)
+    time_str = now.strftime("%H:%M")
+    date_str = now.strftime("%d/%m")
+
+    title_line1 = draw_voxel_word("TAN", 42, 74, cell=14.5, depth=6.0)
+    title_line2 = draw_voxel_word("PPHAT.", 42, 166, cell=12.0, depth=5.2)
+    village_svg = build_isometric_village(ox=698, oy=238)
+    snow_svg = build_snowfall()
+    card_left = build_bottom_left_card()
+    card_right = build_bottom_right_card()
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" width="100%" role="img" aria-label="TanPPhat Isometric 3D Christmas Discord Village">
   <defs>
-    <linearGradient id="grassBase" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#69bd5c" />
-      <stop offset="50%" stop-color="#56ad50" />
-      <stop offset="100%" stop-color="#489948" />
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#140f15"/>
+      <stop offset="55%" stop-color="#0f0b11"/>
+      <stop offset="100%" stop-color="#191016"/>
     </linearGradient>
-
-    <linearGradient id="dirtGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#dfb178" />
-      <stop offset="50%" stop-color="#cf9b61" />
-      <stop offset="100%" stop-color="#bf8a52" />
+    <linearGradient id="albumBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7f1d1d"/>
+      <stop offset="100%" stop-color="#1e1018"/>
     </linearGradient>
-
-    <linearGradient id="waterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0369a1" />
-      <stop offset="28%" stop-color="#0ea5e9" />
-      <stop offset="72%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#0284c7" />
-    </linearGradient>
-
-    <linearGradient id="roofRed" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#dc2626" />
-      <stop offset="65%" stop-color="#b91c1c" />
-      <stop offset="100%" stop-color="#7f1d1d" />
-    </linearGradient>
-
-    <linearGradient id="towerRoof" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7c3aed" />
-      <stop offset="55%" stop-color="#5b21b6" />
-      <stop offset="100%" stop-color="#2e1065" />
-    </linearGradient>
-
-    <linearGradient id="glassSheen" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.92" />
-      <stop offset="48%" stop-color="#7dd3fc" stop-opacity="0.72" />
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.85" />
-    </linearGradient>
-
-    <linearGradient id="winWarm" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#fef08a" />
-      <stop offset="100%" stop-color="#f59e0b" />
-    </linearGradient>
-
-    <linearGradient id="winDay" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#e0f2fe" />
-      <stop offset="100%" stop-color="#38bdf8" />
-    </linearGradient>
-
-    <radialGradient id="warmGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.68" />
-      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    <radialGradient id="stageAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0f0b11" stop-opacity="0"/>
     </radialGradient>
-
     <radialGradient id="fireGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.82" />
-      <stop offset="50%" stop-color="#ea580c" stop-opacity="0.26" />
-      <stop offset="100%" stop-color="#ea580c" stop-opacity="0" />
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
     </radialGradient>
-
-    <radialGradient id="arcaneGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.82" />
-      <stop offset="52%" stop-color="#818cf8" stop-opacity="0.28" />
-      <stop offset="100%" stop-color="#818cf8" stop-opacity="0" />
-    </radialGradient>
-
-    <radialGradient id="greenhouseGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#86efac" stop-opacity="0.58" />
-      <stop offset="60%" stop-color="#22c55e" stop-opacity="0.18" />
-      <stop offset="100%" stop-color="#22c55e" stop-opacity="0" />
-    </radialGradient>
-
-    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="2.5" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-
-    <clipPath id="mapClip">
-      <rect x="0" y="0" width="{WIDTH}" height="{HEIGHT}" rx="18" />
+    <clipPath id="heroClip">
+      <rect x="14" y="14" width="932" height="476" rx="18"/>
     </clipPath>
   </defs>
 
   <style>
-    .smoke1 {{ animation: rise 3.6s ease-out infinite; }}
-    .smoke2 {{ animation: rise 3.6s ease-out infinite 1.2s; }}
-    .smoke3 {{ animation: rise 3.6s ease-out infinite 2.4s; }}
-    .breathe {{ animation: idleBreath 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }}
-    .bob {{ animation: bobStep 0.42s ease-in-out infinite alternate; }}
-    .armL {{ animation: swingA 0.42s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }}
-    .armR {{ animation: swingB 0.42s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }}
-    .legL {{ animation: swingB 0.42s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }}
-    .legR {{ animation: swingA 0.42s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top center; }}
-    .hero-patrol {{ animation: heroLoop 28s linear infinite; }}
-    .villager1 {{ animation: townWalkA 16s linear infinite; }}
-    .villager2 {{ animation: townWalkB 18s linear infinite; }}
-    .chick1 {{ animation: wanderA 8s ease-in-out infinite; }}
-    .chick2 {{ animation: wanderB 10s ease-in-out infinite 1.3s; }}
-    .chick3 {{ animation: wanderC 9s ease-in-out infinite 2.4s; }}
-    .peck {{ animation: peckDip 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom left; }}
-    .cat-tail {{ animation: wag 1.7s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }}
-    .flame1 {{ animation: flicker 0.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: bottom center; }}
-    .flame2 {{ animation: flicker 0.36s ease-in-out infinite alternate 0.16s; transform-box: fill-box; transform-origin: bottom center; }}
-    .hammer {{ animation: strike 1.15s ease-in-out infinite; transform-origin: 742px 588px; }}
-    .spark {{ animation: popSpark 1.15s ease-out infinite 0.46s; }}
-    .emote1 {{ animation: emotePop 7s ease-in-out infinite; }}
-    .emote2 {{ animation: emotePop 8.5s ease-in-out infinite 2.5s; }}
-    .emote3 {{ animation: emotePop 9.5s ease-in-out infinite 4.2s; }}
-    .ff1 {{ animation: floatA 5.4s ease-in-out infinite; }}
-    .ff2 {{ animation: floatB 6.8s ease-in-out infinite 1.1s; }}
-    .ff3 {{ animation: floatA 4.9s ease-in-out infinite 2.3s; }}
-    .ff4 {{ animation: floatB 6.1s ease-in-out infinite 0.6s; }}
-    .fish-jump {{ animation: jumpFish 8s ease-in-out infinite 1.4s; }}
-    .hud-main {{
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-weight: 800;
-      font-size: 13px;
-      fill: #451a03;
+    @keyframes snowFall {{
+      0% {{ transform: translate(0px, 0px); opacity: 0; }}
+      10% {{ opacity: 0.85; }}
+      90% {{ opacity: 0.75; }}
+      100% {{ transform: translate(-26px, 475px); opacity: 0; }}
     }}
-    .hud-gold {{
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-weight: 800;
-      font-size: 13px;
-      fill: #92400e;
+    @keyframes djBounce {{
+      0%, 100% {{ transform: translateY(0px); }}
+      50% {{ transform: translateY(-4.5px); }}
     }}
-    .hud-tag {{
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-weight: 800;
-      font-size: 12px;
-      fill: #fef3c7;
+    @keyframes crowdBob {{
+      0%, 100% {{ transform: translateY(0px); }}
+      50% {{ transform: translateY(-2.8px); }}
     }}
-    .sign {{
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-weight: 700;
-      font-size: 9.5px;
-      fill: #fef3c7;
-    }}
-    .bubble-txt {{
-      font-family: "JetBrains Mono", Consolas, monospace;
-      font-weight: 700;
-      font-size: 9px;
-      fill: #1e293b;
-    }}
-    @keyframes rise {{
-      0% {{ transform: translate(0px, 0px) scale(0.75); opacity: 0.78; }}
-      65% {{ transform: translate(12px, -28px) scale(1.25); opacity: 0.42; }}
-      100% {{ transform: translate(22px, -54px) scale(1.65); opacity: 0; }}
-    }}
-    @keyframes idleBreath {{
+    @keyframes eqPulse {{
       0%, 100% {{ transform: scaleY(1); }}
-      50% {{ transform: scaleY(1.035); }}
+      50% {{ transform: scaleY(0.55); }}
     }}
-    @keyframes bobStep {{
-      0% {{ transform: translateY(0px); }}
-      100% {{ transform: translateY(-2px); }}
+    @keyframes treeBlink {{
+      0%, 100% {{ opacity: 1; }}
+      50% {{ opacity: 0.25; }}
     }}
-    @keyframes swingA {{
-      0% {{ transform: rotate(-22deg); }}
-      100% {{ transform: rotate(22deg); }}
+    @keyframes flameFlicker {{
+      0%, 100% {{ transform: translateY(0px) scale(1); }}
+      50% {{ transform: translateY(-1.8px) scale(1.04); }}
     }}
-    @keyframes swingB {{
-      0% {{ transform: rotate(22deg); }}
-      100% {{ transform: rotate(-22deg); }}
+    @keyframes emberRise {{
+      0% {{ transform: translate(0px, 0px); opacity: 0.95; }}
+      100% {{ transform: translate(6px, -42px); opacity: 0; }}
     }}
-    @keyframes heroLoop {{
-      0%   {{ transform: translate(190px, 316px); }}
-      18%  {{ transform: translate(556px, 316px); }}
-      40%  {{ transform: translate(556px, 682px); }}
-      55%  {{ transform: translate(446px, 682px); }}
-      68%  {{ transform: translate(446px, 918px); }}
-      80%  {{ transform: translate(446px, 682px); }}
-      91%  {{ transform: translate(190px, 682px); }}
-      100% {{ transform: translate(190px, 316px); }}
+    @keyframes crystalFloat {{
+      0%, 100% {{ transform: translateY(0px); }}
+      50% {{ transform: translateY(-6px); }}
     }}
-    @keyframes townWalkA {{
-      0%, 100% {{ transform: translate(602px, 668px); }}
-      48% {{ transform: translate(780px, 668px); }}
-      50% {{ transform: translate(780px, 668px) scaleX(-1); }}
-      98% {{ transform: translate(602px, 668px) scaleX(-1); }}
+    @keyframes smokePuff {{
+      0% {{ transform: translate(0px, 0px) scale(0.8); opacity: 0.5; }}
+      100% {{ transform: translate(12px, -36px) scale(1.6); opacity: 0; }}
     }}
-    @keyframes townWalkB {{
-      0%, 100% {{ transform: translate(665px, 332px); }}
-      48% {{ transform: translate(812px, 332px); }}
-      50% {{ transform: translate(812px, 332px) scaleX(-1); }}
-      98% {{ transform: translate(665px, 332px) scaleX(-1); }}
+    @keyframes badgeFloat {{
+      0%, 100% {{ transform: translateY(0px); }}
+      50% {{ transform: translateY(-3px); }}
     }}
-    @keyframes wanderA {{
-      0%, 100% {{ transform: translate(0px, 0px); }}
-      45% {{ transform: translate(36px, 12px); }}
-      75% {{ transform: translate(18px, -8px); }}
+    @keyframes livePulse {{
+      0%, 100% {{ opacity: 1; }}
+      50% {{ opacity: 0.35; }}
     }}
-    @keyframes wanderB {{
-      0%, 100% {{ transform: translate(0px, 0px); }}
-      50% {{ transform: translate(-30px, 10px); }}
-    }}
-    @keyframes wanderC {{
-      0%, 100% {{ transform: translate(0px, 0px); }}
-      40% {{ transform: translate(24px, -14px); }}
-      80% {{ transform: translate(-12px, 6px); }}
-    }}
-    @keyframes peckDip {{
-      0%, 72%, 100% {{ transform: rotate(0deg); }}
-      82% {{ transform: rotate(28deg); }}
-      90% {{ transform: rotate(10deg); }}
-    }}
-    @keyframes wag {{
-      0%, 100% {{ transform: rotate(-18deg); }}
-      50% {{ transform: rotate(24deg); }}
-    }}
-    @keyframes flicker {{
-      0% {{ transform: scaleY(0.84) scaleX(0.95); opacity: 0.88; }}
-      100% {{ transform: scaleY(1.16) scaleX(1.06); opacity: 1; }}
-    }}
-    @keyframes strike {{
-      0%, 100% {{ transform: rotate(-34deg); }}
-      42% {{ transform: rotate(20deg); }}
-    }}
-    @keyframes popSpark {{
-      0%, 38% {{ opacity: 0; transform: translate(0px, 0px); }}
-      52% {{ opacity: 1; transform: translate(-10px, -12px); }}
-      85% {{ opacity: 0; transform: translate(-22px, 4px); }}
-      100% {{ opacity: 0; }}
-    }}
-    @keyframes emotePop {{
-      0%, 62%, 100% {{ opacity: 0; transform: translateY(4px) scale(0.8); }}
-      70%, 88% {{ opacity: 1; transform: translateY(-4px) scale(1); }}
-      95% {{ opacity: 0; transform: translateY(-10px) scale(0.9); }}
-    }}
-    @keyframes jumpFish {{
-      0%, 74%, 100% {{ transform: translate(0px, 16px) rotate(-20deg); opacity: 0; }}
-      82% {{ transform: translate(16px, -22px) rotate(10deg); opacity: 1; }}
-      90% {{ transform: translate(34px, -24px) rotate(35deg); opacity: 1; }}
-      97% {{ transform: translate(50px, 14px) rotate(60deg); opacity: 0; }}
-    }}
-    @keyframes floatA {{
-      0%, 100% {{ transform: translate(0px, 0px); opacity: 0.28; }}
-      40% {{ transform: translate(14px, -14px); opacity: 1; }}
-      75% {{ transform: translate(-10px, -22px); opacity: 0.85; }}
-    }}
-    @keyframes floatB {{
-      0%, 100% {{ transform: translate(0px, 0px); opacity: 0.22; }}
-      45% {{ transform: translate(-16px, -14px); opacity: 1; }}
-      80% {{ transform: translate(10px, -6px); opacity: 0.78; }}
-    }}
+    .snow-flake {{ animation: snowFall linear infinite; }}
+    .dj-bounce {{ animation: djBounce 0.75s ease-in-out infinite; }}
+    .crowd-bob {{ animation: crowdBob 0.95s ease-in-out infinite; }}
+    .eq-bar {{ animation: eqPulse 0.85s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }}
+    .tree-light {{ animation: treeBlink 1.6s ease-in-out infinite; }}
+    .flame-flicker {{ animation: flameFlicker 0.45s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }}
+    .ember-rise {{ animation: emberRise 2.4s ease-out infinite; }}
+    .crystal-float {{ animation: crystalFloat 2.8s ease-in-out infinite; }}
+    .smoke-puff {{ animation: smokePuff 3.2s ease-out infinite; }}
+    .badge-float {{ animation: badgeFloat 2.4s ease-in-out infinite; }}
+    .live-dot {{ animation: livePulse 1.5s ease-in-out infinite; }}
   </style>
 
-  <g clip-path="url(#mapClip)">
-    <!-- 1. LUSH SHADED GRASS TERRAIN -->
-    <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#grassBase)" />
-    <rect x="0" y="0" width="{WIDTH}" height="96" fill="#2f6e39" />
-    <ellipse cx="240" cy="480" rx="280" ry="185" fill="#74c963" opacity="0.32" />
-    <ellipse cx="720" cy="520" rx="220" ry="160" fill="#469644" opacity="0.3" />
-    <g>{"".join(grass_details)}</g>
+  <!-- Outer clean dark-friendly backdrop -->
+  <rect width="{WIDTH}" height="{HEIGHT}" rx="20" fill="#09080c"/>
 
-    <!-- 2. ROUNDED DIRT & COBBLESTONE ROADS WITH EDGING -->
+  <!-- ================= HERO CARD ================= -->
+  <rect x="14" y="14" width="932" height="476" rx="18" fill="url(#heroBg)" stroke="#2c2430" stroke-width="1.4"/>
+
+  <g clip-path="url(#heroClip)">
+    <!-- Dramatic concert spotlight rays behind isometric village -->
+    <polygon points="690,260 510,14 615,14" fill="#ef4444" opacity="0.09"/>
+    <polygon points="690,260 660,14 770,14" fill="#f59e0b" opacity="0.08"/>
+    <polygon points="690,260 820,14 946,14" fill="#ef4444" opacity="0.07"/>
+    <ellipse cx="700" cy="310" rx="260" ry="180" fill="url(#stageAura)"/>
+
+    <!-- Top-Left Profile Tag -->
+    <g transform="translate(42, 34)">
+      <polygon points="7,0 14,4 7,8 0,4" fill="#f87171"/>
+      <polygon points="0,4 7,8 7,15 0,11" fill="#dc2626"/>
+      <polygon points="14,4 7,8 7,15 14,11" fill="#991b1b"/>
+      <text x="22" y="11" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="12" font-weight="600">TanPPhat / Christmas Village</text>
+    </g>
+
+    <!-- 3D Voxel Stacked Letters: TAN / PPHAT. -->
     <g>
-      <!-- Soft road shadow border -->
-      <rect x="62" y="324" width="782" height="52" rx="14" fill="#9c6f41" opacity="0.55" />
-      <rect x="174" y="272" width="52" height="452" rx="14" fill="#9c6f41" opacity="0.55" />
-      <rect x="536" y="258" width="52" height="466" rx="14" fill="#9c6f41" opacity="0.55" />
-      <rect x="174" y="672" width="648" height="50" rx="14" fill="#9c6f41" opacity="0.55" />
-      <rect x="424" y="714" width="60" height="278" rx="14" fill="#9c6f41" opacity="0.55" />
-
-      <!-- Dirt gradient fill -->
-      <rect x="66" y="328" width="774" height="44" rx="12" fill="url(#dirtGrad)" />
-      <rect x="178" y="276" width="44" height="444" rx="12" fill="url(#dirtGrad)" />
-      <rect x="540" y="262" width="44" height="458" rx="12" fill="url(#dirtGrad)" />
-      <rect x="178" y="676" width="640" height="42" rx="12" fill="url(#dirtGrad)" />
-      <rect x="428" y="718" width="52" height="270" rx="12" fill="url(#dirtGrad)" />
-      {"".join(pebbles)}
+      {title_line1}
+      {title_line2}
     </g>
 
-    <!-- 3. NORTH-WEST: DETAILED STARDEW FARMHOUSE (x=86, y=104) -->
-    <g transform="translate(86, 104)">
-      <ellipse cx="118" cy="176" rx="116" ry="14" fill="#0f2b16" opacity="0.3" />
-      <!-- Rising chimney smoke -->
-      <circle class="smoke1" cx="186" cy="4" r="7" fill="#f1f5f9" />
-      <circle class="smoke2" cx="189" cy="4" r="6" fill="#cbd5e1" />
-      <circle class="smoke3" cx="183" cy="4" r="8" fill="#ffffff" />
-      <!-- Stone Chimney -->
-      <rect x="174" y="6" width="24" height="48" rx="2" fill="#64748b" />
-      <rect x="170" y="4" width="32" height="7" rx="2" fill="#475569" />
-      <rect x="176" y="16" width="9" height="4" fill="#475569" opacity="0.55" />
-      <rect x="186" y="30" width="9" height="4" fill="#475569" opacity="0.55" />
+    <!-- Tagline & Interactive CTA under 3D Title -->
+    <text x="42" y="270" fill="#e2e8f0" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="15" font-weight="600">Interactive Christmas Discord Village &amp; Dev World.</text>
+    <text x="42" y="293" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="12">Python · JavaScript · Rùa-Bot · CRM · Ho Chi Minh (UTC+7)</text>
 
-      <!-- Wooden Porch & Steps -->
-      <rect x="14" y="144" width="206" height="30" rx="4" fill="#92400e" />
-      <rect x="14" y="144" width="206" height="6" fill="#d97706" />
-      <rect x="92" y="166" width="46" height="14" rx="3" fill="#78350f" />
-      <rect x="94" y="170" width="42" height="3" fill="#b45309" />
-
-      <!-- Timber Cabin Walls -->
-      <rect x="18" y="72" width="198" height="76" rx="3" fill="#d97706" />
-      <rect x="24" y="76" width="186" height="68" fill="#f59e0b" />
-      <g stroke="#b45309" stroke-width="2" opacity="0.55">
-        <line x1="24" y1="89" x2="210" y2="89" />
-        <line x1="24" y1="102" x2="210" y2="102" />
-        <line x1="24" y1="115" x2="210" y2="115" />
-        <line x1="24" y1="128" x2="210" y2="128" />
-      </g>
-      <!-- Corner posts -->
-      <rect x="18" y="72" width="8" height="76" fill="#78350f" />
-      <rect x="208" y="72" width="8" height="76" fill="#78350f" />
-
-      <!-- Shingled Red Roof -->
-      <path d="M-4,80 L117,10 L238,80 L234,85 L117,22 L0,85 Z" fill="#7f1d1d" />
-      <polygon points="0,78 117,10 234,78" fill="url(#roofRed)" />
-      <!-- Dormer Window -->
-      <rect x="96" y="32" width="42" height="32" rx="4" fill="#78350f" />
-      <rect x="102" y="38" width="30" height="22" rx="2" fill="{win_col}" />
-      <line x1="117" y1="38" x2="117" y2="60" stroke="#78350f" stroke-width="2" />
-
-      <!-- Front Door -->
-      <rect x="98" y="98" width="36" height="50" rx="3" fill="#78350f" />
-      <rect x="103" y="103" width="26" height="45" rx="2" fill="#9a3412" />
-      <circle cx="122" cy="126" r="2.6" fill="#facc15" />
-
-      <!-- Multi-pane Glowing Windows & Flowerboxes -->
-      <rect x="38" y="94" width="40" height="34" rx="3" fill="#451a03" />
-      <rect x="42" y="98" width="32" height="26" rx="2" fill="{win_col}" />
-      <line x1="58" y1="98" x2="58" y2="124" stroke="#78350f" stroke-width="2" />
-      <line x1="42" y1="111" x2="74" y2="111" stroke="#78350f" stroke-width="2" />
-      <rect x="35" y="128" width="46" height="8" rx="2" fill="#78350f" />
-      <circle cx="44" cy="126" r="3.5" fill="#f472b6" />
-      <circle cx="58" cy="125" r="3.5" fill="#facc15" />
-      <circle cx="72" cy="126" r="3.5" fill="#ef4444" />
-
-      <rect x="156" y="94" width="40" height="34" rx="3" fill="#451a03" />
-      <rect x="160" y="98" width="32" height="26" rx="2" fill="{win_col}" />
-      <line x1="176" y1="98" x2="176" y2="124" stroke="#78350f" stroke-width="2" />
-      <line x1="160" y1="111" x2="192" y2="111" stroke="#78350f" stroke-width="2" />
-      <rect x="153" y="128" width="46" height="8" rx="2" fill="#78350f" />
-      <circle cx="162" cy="126" r="3.5" fill="#38bdf8" />
-      <circle cx="176" cy="125" r="3.5" fill="#facc15" />
-      <circle cx="190" cy="126" r="3.5" fill="#f472b6" />
-
-      <!-- Mailbox & Shipping Bin -->
-      <rect x="236" y="138" width="6" height="28" fill="#78350f" />
-      <rect x="228" y="124" width="22" height="16" rx="4" fill="#64748b" />
-      <rect x="242" y="118" width="4" height="9" fill="#ef4444">
-        <animate attributeName="opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite" />
-      </rect>
-      <rect x="260" y="138" width="38" height="28" rx="3" fill="#78350f" />
-      <rect x="264" y="142" width="30" height="20" rx="2" fill="#a16207" />
-      <rect x="258" y="133" width="42" height="7" rx="2" fill="#92400e" />
+    <!-- Clickable CTA Pill -->
+    <g transform="translate(42, 322)">
+      <rect width="292" height="40" rx="10" fill="#dc2626" stroke="#f87171" stroke-width="1"/>
+      <circle class="live-dot" cx="20" cy="20" r="4.5" fill="#fef08a"/>
+      <text x="34" y="24.5" fill="#ffffff" font-family="ui-monospace,Consolas,monospace" font-size="12.5" font-weight="800">PLAY LIVE → tanpphat.github.io</text>
     </g>
 
-    <!-- FLUFFY CAT WITH RED SCARF (Avatar Easter egg!) -->
-    <g transform="translate(324, 252)">
-      <ellipse cx="14" cy="30" rx="12" ry="4" fill="#000000" opacity="0.22" />
-      <!-- Water bowl -->
-      <ellipse cx="38" cy="27" rx="9" ry="5" fill="#78350f" />
-      <ellipse cx="38" cy="26" rx="6.5" ry="3" fill="#38bdf8" />
-      <!-- Fluffy wagging tail -->
-      <path class="cat-tail" d="M22,22 Q32,16 30,9" fill="none" stroke="#94a3b8" stroke-width="5" stroke-linecap="round" />
-      <!-- Body (breathing) -->
-      <g class="breathe">
-        <ellipse cx="14" cy="21" rx="10" ry="8.5" fill="#cbd5e1" />
-        <ellipse cx="14" cy="22" rx="6.5" ry="5.5" fill="#e2e8f0" />
-        <!-- Cozy Red Scarf -->
-        <rect x="5" y="14" width="18" height="5" rx="2.5" fill="#ef4444" />
-        <path d="M9,18 L14,18 L13,26 L8,25 Z" fill="#dc2626" />
-        <!-- Rounded Cat Head & Ears -->
-        <polygon points="6,8 8,0 13,6" fill="#94a3b8" />
-        <polygon points="7.5,6.5 8.5,2.5 11.5,6" fill="#fbcfe8" />
-        <polygon points="15,6 20,0 22,8" fill="#94a3b8" />
-        <polygon points="16.5,6 19.5,2.5 20.5,6.5" fill="#fbcfe8" />
-        <ellipse cx="14" cy="10" rx="9.5" ry="7.5" fill="#cbd5e1" />
-        <ellipse cx="14" cy="11" rx="6" ry="4" fill="#f1f5f9" />
-        <!-- Blinking Eyes -->
-        <ellipse cx="10.5" cy="9.5" rx="1.6" ry="1.8" fill="#0f172a">
-          <animate attributeName="ry" values="1.8;1.8;0.2;1.8" keyTimes="0;0.9;0.95;1" dur="4s" repeatCount="indefinite" />
-        </ellipse>
-        <ellipse cx="17.5" cy="9.5" rx="1.6" ry="1.8" fill="#0f172a">
-          <animate attributeName="ry" values="1.8;1.8;0.2;1.8" keyTimes="0;0.9;0.95;1" dur="4s" repeatCount="indefinite" />
-        </ellipse>
-        <polygon points="13,11.5 15,11.5 14,13" fill="#f472b6" />
-      </g>
-      <!-- Purring / Love Emote -->
-      <g class="emote2" transform="translate(8, -14)">
-        <rect x="0" y="0" width="22" height="16" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
-        <text x="5" y="11" class="bubble-txt" fill="#ef4444">♥</text>
-      </g>
+    <!-- Mini Feature Pills -->
+    <g transform="translate(42, 382)" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="700">
+      <rect x="0" y="0" width="96" height="26" rx="6" fill="#1c1620" stroke="#352a3a"/>
+      <text x="48" y="16.5" fill="#fde047" text-anchor="middle">★ 60 FPS MAP</text>
+
+      <rect x="106" y="0" width="108" height="26" rx="6" fill="#1c1620" stroke="#352a3a"/>
+      <text x="160" y="16.5" fill="#67e8f9" text-anchor="middle">⚡ RÙA-BOT</text>
+
+      <rect x="224" y="0" width="114" height="26" rx="6" fill="#1c1620" stroke="#352a3a"/>
+      <text x="281" y="16.5" fill="#fca5a5" text-anchor="middle">🎄 5 DISCORD ZONES</text>
     </g>
 
-    <!-- 4. NORTH-CENTER: GLASS GREENHOUSE (x=428, y=130) -->
-    <g transform="translate(428, 130)">
-      <ellipse cx="82" cy="136" rx="80" ry="12" fill="#0f2b16" opacity="0.26" />
-      <rect x="10" y="96" width="144" height="36" rx="3" fill="#9a3412" />
-      <rect x="14" y="100" width="136" height="28" fill="#c2410c" />
-      <!-- Plants inside -->
-      <rect x="10" y="34" width="144" height="64" fill="#14532d" opacity="0.88" />
-      <circle cx="38" cy="78" r="18" fill="#22c55e" />
-      <circle cx="82" cy="70" r="22" fill="#16a34a" />
-      <circle cx="126" cy="78" r="18" fill="#4ade80" />
-      <!-- Translucent Reflective Glass Roof & Panels -->
-      <rect x="10" y="34" width="144" height="64" fill="url(#glassSheen)" />
-      <polygon points="4,36 82,0 160,36" fill="url(#glassSheen)" />
-      <line x1="10" y1="34" x2="154" y2="34" stroke="#334155" stroke-width="3.5" />
-      <line x1="10" y1="64" x2="154" y2="64" stroke="#475569" stroke-width="2.5" />
-      <line x1="46" y1="34" x2="46" y2="98" stroke="#475569" stroke-width="2.5" />
-      <line x1="82" y1="4" x2="82" y2="98" stroke="#334155" stroke-width="3" />
-      <line x1="118" y1="34" x2="118" y2="98" stroke="#475569" stroke-width="2.5" />
-      <rect x="66" y="88" width="32" height="44" rx="3" fill="#78350f" />
-      <rect x="70" y="92" width="24" height="38" rx="2" fill="url(#glassSheen)" />
+    <!-- Top-Right LEADERBOARD Card (Live GitHub Stats) -->
+    <g transform="translate(768, 28)">
+      <rect width="160" height="106" rx="10" fill="#161118" fill-opacity="0.92" stroke="#382d3d" stroke-width="1.2"/>
+      <circle class="live-dot" cx="15" cy="18" r="3.5" fill="#22c55e"/>
+      <text x="25" y="21.5" fill="#facc15" font-family="ui-monospace,Consolas,monospace" font-size="10.5" font-weight="800" letter-spacing="0.8">LEADERBOARD</text>
+      <line x1="12" y1="30" x2="148" y2="30" stroke="#2d2433" stroke-width="1"/>
+
+      <text x="14" y="47" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="10.5">Commits (1Y)</text>
+      <text x="146" y="47" fill="#f8fafc" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="800" text-anchor="end">{stats["commits"]:,}</text>
+
+      <text x="14" y="65" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="10.5">Public Repos</text>
+      <text x="146" y="65" fill="#f8fafc" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="800" text-anchor="end">{stats["repos"]}</text>
+
+      <text x="14" y="83" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="10.5">Stars</text>
+      <text x="146" y="83" fill="#fde047" font-family="ui-monospace,Consolas,monospace" font-size="11" font-weight="800" text-anchor="end">{stats["stars"]}</text>
+
+      <text x="14" y="99" fill="#94a3b8" font-family="ui-monospace,Consolas,monospace" font-size="10">VN Clock</text>
+      <text x="146" y="99" fill="#67e8f9" font-family="ui-monospace,Consolas,monospace" font-size="10" font-weight="700" text-anchor="end">{time_str} · {date_str}</text>
     </g>
 
-    <!-- 5. NORTH-EAST: WIZARD / RUA-BOT ARCANE TOWER (x=712, y=104) -->
-    <g transform="translate(712, 104)">
-      <ellipse cx="58" cy="184" rx="52" ry="13" fill="#0f2b16" opacity="0.32" />
-      <!-- Floating Crystal + Spinning Rune Ring -->
-      <g transform="translate(58, 6)">
-        <ellipse cx="0" cy="4" rx="24" ry="8" fill="none" stroke="#7dd3fc" stroke-width="1.5" stroke-dasharray="8 6">
-          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite" />
-        </ellipse>
-        <g>
-          <animateTransform attributeName="transform" type="translate" values="0,0; 0,-9; 0,0" dur="2.6s" repeatCount="indefinite" />
-          <circle cx="0" cy="0" r="28" fill="url(#arcaneGlow)" />
-          <polygon points="0,-18 12,0 0,18 -12,0" fill="#38bdf8" filter="url(#softGlow)" />
-          <polygon points="0,-12 6,0 0,12 -6,0" fill="#e0f2fe" />
-        </g>
-      </g>
-      <!-- Tower Spire Roof -->
-      <polygon points="8,78 58,12 108,78" fill="url(#towerRoof)" />
-      <rect x="6" y="72" width="104" height="8" rx="3" fill="#2e1065" />
-      <!-- Curved Stone Masonry Body -->
-      <rect x="22" y="79" width="72" height="104" rx="6" fill="#475569" />
-      <rect x="28" y="79" width="60" height="104" fill="#64748b" />
-      <rect x="34" y="96" width="14" height="6" rx="2" fill="#475569" opacity="0.65" />
-      <rect x="64" y="114" width="14" height="6" rx="2" fill="#475569" opacity="0.65" />
-      <rect x="32" y="136" width="12" height="6" rx="2" fill="#475569" opacity="0.65" />
-      <!-- Glowing Arched Arcane Window -->
-      <path d="M46,130 L46,108 Q58,92 70,108 L70,130 Z" fill="#1e1b4b" />
-      <path d="M49,128 L49,110 Q58,98 67,110 L67,128 Z" fill="#38bdf8">
-        <animate attributeName="opacity" values="0.72;1;0.72" dur="2.1s" repeatCount="indefinite" />
-      </path>
-      <!-- Door & Banner -->
-      <rect x="44" y="148" width="28" height="35" rx="4" fill="#3b0764" />
-      <rect x="48" y="152" width="20" height="31" rx="3" fill="#581c87" />
-      <text x="34" y="143" class="sign">RUA-BOT</text>
-    </g>
+    <!-- Isometric 3D Christmas Discord Stage & Village -->
+    {village_svg}
 
-    <!-- 6. CENTRAL-WEST: CROP FARM, SPRINKLER & CHICKEN COOP -->
-    <g fill="#78350f">
-      <rect x="64" y="394" width="450" height="7" rx="3" />
-      <rect x="64" y="654" width="450" height="7" rx="3" />
-      <rect x="64" y="394" width="7" height="267" rx="3" />
-      <rect x="507" y="394" width="7" height="267" rx="3" />
-    </g>
-
-    {build_crop_patch(86, 418, "parsnip")}
-    {build_crop_patch(204, 418, "strawberry")}
-    {build_crop_patch(86, 514, "pumpkin")}
-    {build_crop_patch(204, 514, "sunflower")}
-
-    <!-- Animated Rotating Water Sprinkler -->
-    <g transform="translate(188, 494)">
-      <rect x="0" y="0" width="12" height="12" rx="3" fill="#334155" />
-      <circle cx="6" cy="6" r="3.5" fill="#facc15" />
-      <circle cx="6" cy="6" r="14" fill="none" stroke="#bae6fd" stroke-width="2" stroke-dasharray="5 6">
-        <animate attributeName="r" values="6;28" dur="1.8s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite" />
-      </circle>
-    </g>
-
-    <!-- Scarecrow -->
-    <g transform="translate(316, 462)">
-      <ellipse cx="12" cy="54" rx="10" ry="3.5" fill="#000000" opacity="0.22" />
-      <rect x="10" y="22" width="4" height="32" fill="#78350f" />
-      <rect x="-1" y="26" width="26" height="4.5" rx="2" fill="#78350f" />
-      <rect x="6" y="24" width="12" height="18" rx="2" fill="#2563eb" />
-      <circle cx="12" cy="18" r="6.5" fill="#f97316" />
-      <polygon points="3,13 12,3 21,13" fill="#92400e" />
-      <circle cx="10" cy="17" r="1" fill="#0f172a" />
-      <circle cx="14" cy="17" r="1" fill="#0f172a" />
-    </g>
-
-    <!-- Detailed Chicken Coop -->
-    <g transform="translate(358, 414)">
-      <ellipse cx="72" cy="108" rx="68" ry="11" fill="#0f2b16" opacity="0.26" />
-      <rect x="12" y="48" width="118" height="58" rx="3" fill="#d97706" />
-      <rect x="16" y="52" width="110" height="50" fill="#f59e0b" />
-      <polygon points="4,52 34,10 108,10 138,52" fill="#b45309" />
-      <polygon points="10,52 38,16 104,16 132,52" fill="#ca8a04" />
-      <rect x="28" y="70" width="28" height="36" rx="3" fill="#78350f" />
-      <rect x="84" y="78" width="24" height="28" rx="2" fill="#451a03" />
-      <rect x="66" y="62" width="12" height="12" rx="2" fill="{win_col}" />
-    </g>
-
-    <!-- 3 Lifelike Pecking Chickens -->
-    {build_chicken(360, 558, "#ffffff", "#e2e8f0", "chick1")}
-    {build_chicken(432, 586, "#d97706", "#92400e", "chick2")}
-    {build_chicken(388, 614, "#fef3c7", "#eab308", "chick3")}
-
-    <!-- 7. CENTRAL-EAST: PELICAN PLAZA, FOUNTAIN, SHOP & BLACKSMITH -->
-    <g>
-      <rect x="602" y="394" width="238" height="264" rx="12" fill="#94a3b8" />
-      <rect x="608" y="400" width="226" height="252" rx="10" fill="#cbd5e1" />
-      <rect x="614" y="406" width="214" height="240" rx="8" fill="#e2e8f0" />
-    </g>
-
-    <!-- Central Town Fountain (x=721, y=496) -->
-    <g transform="translate(721, 496)">
-      <ellipse cx="0" cy="4" rx="28" ry="15" fill="#64748b" />
-      <ellipse cx="0" cy="2" rx="24" ry="12" fill="#0ea5e9" />
-      <ellipse cx="0" cy="2" rx="8" ry="4" fill="none" stroke="#e0f2fe" stroke-width="1.5">
-        <animate attributeName="rx" values="4;20" dur="1.8s" repeatCount="indefinite" />
-        <animate attributeName="ry" values="2;10" dur="1.8s" repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.9;0" dur="1.8s" repeatCount="indefinite" />
-      </ellipse>
-      <rect x="-4" y="-12" width="8" height="14" rx="2" fill="#94a3b8" />
-      <path d="M0,-14 Q-10,-8 -12,2" fill="none" stroke="#bae6fd" stroke-width="2" />
-      <path d="M0,-14 Q10,-8 12,2" fill="none" stroke="#bae6fd" stroke-width="2" />
-    </g>
-
-    <!-- Seed Shop Stall + Merchant NPC -->
-    <g transform="translate(622, 412)">
-      <rect x="8" y="18" width="6" height="50" fill="#78350f" />
-      <rect x="122" y="18" width="6" height="50" fill="#78350f" />
-      <!-- Merchant NPC with breathing & wave -->
-      <g class="breathe">
-        <rect x="61" y="38" width="14" height="14" rx="3" fill="#b45309" />
-        <circle cx="68" cy="31" r="6.5" fill="#fed7aa" />
-        <path d="M61,29 Q68,20 75,29 Z" fill="#15803d" />
-        <circle cx="66" cy="31" r="1" fill="#0f172a" />
-        <circle cx="70" cy="31" r="1" fill="#0f172a" />
-      </g>
-      <g class="emote3" transform="translate(76, 12)">
-        <rect x="0" y="0" width="24" height="15" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
-        <text x="6" y="11" class="bubble-txt">Hi!</text>
-      </g>
-      <!-- Striped Awning -->
-      <rect x="0" y="4" width="136" height="18" rx="4" fill="#dc2626" />
-      <rect x="18" y="4" width="16" height="18" fill="#fef3c7" />
-      <rect x="52" y="4" width="16" height="18" fill="#fef3c7" />
-      <rect x="86" y="4" width="16" height="18" fill="#fef3c7" />
-      <rect x="120" y="4" width="12" height="18" fill="#fef3c7" />
-      <!-- Wooden Counter & Goods -->
-      <rect x="4" y="46" width="128" height="24" rx="3" fill="#92400e" />
-      <rect x="4" y="46" width="128" height="4" fill="#d97706" />
-      <circle cx="22" cy="44" r="4" fill="#ef4444" />
-      <circle cx="32" cy="44" r="4" fill="#22c55e" />
-      <rect x="96" y="38" width="6" height="8" rx="2" fill="#38bdf8" />
-      <rect x="106" y="38" width="6" height="8" rx="2" fill="#a855f7" />
-      <text x="36" y="62" class="sign">SEED SHOP</text>
-    </g>
-
-    <!-- Blacksmith Forge + Clint Hammering NPC -->
-    <g transform="translate(622, 536)">
-      <ellipse cx="100" cy="108" rx="96" ry="11" fill="#0f2b16" opacity="0.24" />
-      <rect x="8" y="16" width="184" height="86" rx="4" fill="#475569" />
-      <rect x="12" y="20" width="176" height="78" fill="#64748b" />
-      <polygon points="0,22 100,-6 200,22" fill="#334155" />
-      <!-- Glowing Furnace -->
-      <path d="M136,96 L136,64 Q154,48 172,64 L172,96 Z" fill="#1e293b" />
-      <path d="M141,94 L141,68 Q154,56 167,68 L167,94 Z" fill="#f97316">
-        <animate attributeName="fill" values="#f97316;#facc15;#ea580c;#f97316" dur="1.3s" repeatCount="indefinite" />
-      </path>
-      <!-- Anvil & Blacksmith -->
-      <rect x="86" y="76" width="24" height="8" rx="2" fill="#1e293b" />
-      <rect x="92" y="84" width="12" height="12" fill="#0f172a" />
-      <g class="breathe">
-        <rect x="108" y="66" width="14" height="22" rx="3" fill="#334155" />
-        <circle cx="115" cy="59" r="6" fill="#fed7aa" />
-        <rect x="110" y="61" width="10" height="4" rx="1" fill="#78350f" />
-      </g>
-      <!-- Glowing Forge Window -->
-      <rect x="26" y="54" width="36" height="28" rx="3" fill="#1e293b" />
-      <rect x="29" y="57" width="30" height="22" rx="2" fill="{win_col}" />
-    </g>
-    <g class="hammer">
-      <rect x="720" y="588" width="18" height="3.5" rx="1" fill="#78350f" />
-      <rect x="716" y="583" width="8" height="12" rx="1.5" fill="#e2e8f0" />
-    </g>
-    <g class="spark">
-      <circle cx="722" cy="594" r="2.2" fill="#fef08a" filter="url(#softGlow)" />
-      <circle cx="715" cy="588" r="2" fill="#fb923c" filter="url(#softGlow)" />
-      <circle cx="728" cy="586" r="1.5" fill="#ffffff" />
-    </g>
-
-    <!-- 8. SOUTH: RIVER, ARCHED BRIDGE, DOCK & CAMPFIRE -->
-    <g>
-      <path d="M0,790 Q225,770 450,792 T900,786 L900,912 Q675,926 450,906 T0,914 Z" fill="#d6b27c" opacity="0.55" />
-      <path d="M0,796 Q225,776 450,798 T900,792 L900,906 Q675,920 450,900 T0,908 Z" fill="url(#waterGrad)" />
-      <!-- Animated Shimmering River Streaks -->
-      <g fill="#e0f2fe" opacity="0.65">
-        <rect x="20" y="828" width="44" height="3" rx="1.5"><animate attributeName="x" values="-50;930" dur="8.5s" repeatCount="indefinite" /></rect>
-        <rect x="260" y="860" width="52" height="3" rx="1.5"><animate attributeName="x" values="-60;930" dur="10s" begin="-3s" repeatCount="indefinite" /></rect>
-        <rect x="580" y="838" width="38" height="3" rx="1.5"><animate attributeName="x" values="-50;930" dur="7.5s" begin="-5s" repeatCount="indefinite" /></rect>
-        <rect x="720" y="876" width="48" height="3" rx="1.5"><animate attributeName="x" values="-60;930" dur="9.2s" begin="-1.5s" repeatCount="indefinite" /></rect>
-      </g>
-      <!-- Lily Pads & Lotus Flowers -->
-      <ellipse cx="145" cy="836" rx="16" ry="9" fill="#15803d" />
-      <circle cx="145" cy="833" r="4.5" fill="#f472b6" />
-      <ellipse cx="765" cy="856" rx="18" ry="10" fill="#16a34a" />
-      <circle cx="765" cy="853" r="5" fill="#fbcfe8" />
-      <!-- Jumping Orange Koi Fish -->
-      <g class="fish-jump" transform="translate(260, 848)">
-        <ellipse cx="8" cy="4" rx="8" ry="4" fill="#fb923c" />
-        <polygon points="0,4 -6,0 -6,8" fill="#ea580c" />
-        <circle cx="12" cy="3" r="1.2" fill="#0f172a" />
-      </g>
-    </g>
-
-    <!-- Wooden Bridge over River -->
-    <g transform="translate(422, 778)">
-      <rect x="0" y="0" width="64" height="140" rx="3" fill="#78350f" />
-      <rect x="6" y="0" width="52" height="140" fill="#a16207" />
-      <g stroke="#78350f" stroke-width="2.5">
-        <line x1="6" y1="18" x2="58" y2="18" />
-        <line x1="6" y1="36" x2="58" y2="36" />
-        <line x1="6" y1="54" x2="58" y2="54" />
-        <line x1="6" y1="72" x2="58" y2="72" />
-        <line x1="6" y1="90" x2="58" y2="90" />
-        <line x1="6" y1="108" x2="58" y2="108" />
-        <line x1="6" y1="126" x2="58" y2="126" />
-      </g>
-      <rect x="0" y="0" width="6" height="140" fill="#92400e" />
-      <rect x="58" y="0" width="6" height="140" fill="#92400e" />
-    </g>
-
-    <!-- Wooden Fishing Dock & Seated Fisherman -->
-    <g transform="translate(614, 752)">
-      <rect x="0" y="28" width="54" height="38" rx="3" fill="#78350f" />
-      <rect x="4" y="30" width="46" height="32" fill="#a16207" />
-      <g class="breathe">
-        <rect x="20" y="24" width="12" height="14" rx="3" fill="#0284c7" />
-        <circle cx="26" cy="18" r="6" fill="#fed7aa" />
-        <ellipse cx="26" cy="14" rx="10" ry="3.5" fill="#eab308" />
-        <ellipse cx="26" cy="12" rx="5.5" ry="3" fill="#facc15" />
-      </g>
-      <path d="M30,28 Q48,30 62,54" fill="none" stroke="#78350f" stroke-width="2.5" />
-      <line x1="62" y1="54" x2="62" y2="112" stroke="#e2e8f0" stroke-width="1" />
-      <circle cx="62" cy="112" r="3.5" fill="#ef4444">
-        <animate attributeName="cy" values="110;115;110" dur="1.7s" repeatCount="indefinite" />
-      </circle>
-    </g>
-
-    <!-- Riverside Campfire & Logs -->
-    <g transform="translate(220, 940)">
-      <ellipse cx="16" cy="24" rx="22" ry="7" fill="#000000" opacity="0.24" />
-      <rect x="4" y="18" width="24" height="6" rx="2" fill="#78350f" />
-      <rect x="8" y="14" width="16" height="6" rx="2" fill="#451a03" />
-      <g class="flame1">
-        <path d="M8,18 Q16,-2 24,18 Z" fill="#f97316" />
-      </g>
-      <g class="flame2">
-        <path d="M11,18 Q16,4 21,18 Z" fill="#facc15" />
-      </g>
-      <rect x="-26" y="14" width="18" height="10" rx="4" fill="#92400e" />
-      <rect x="40" y="14" width="18" height="10" rx="4" fill="#92400e" />
-    </g>
-
-    <!-- 9. STREETLAMPS & FOREST BORDER -->
-    {lamps}
-    {border_trees}
-
-    <!-- 10. LIFELIKE ANIMATED NPCs (SWINGING ARMS/LEGS & EMOTES) -->
-    <!-- MAIN HERO: TANPPHAT -->
-    <g class="hero-patrol">
-      <g class="bob">
-        <ellipse cx="12" cy="34" rx="10" ry="3.5" fill="#000000" opacity="0.32" />
-        <!-- Cape -->
-        <path d="M5,14 L0,27 L8,24 Z" fill="#7c3aed" />
-        <!-- Swinging Legs -->
-        <rect class="legL" x="7" y="23" width="4" height="10" rx="2" fill="#1e293b" />
-        <rect class="legR" x="13" y="23" width="4" height="10" rx="2" fill="#1e293b" />
-        <!-- Jacket / Overalls -->
-        <rect x="6" y="12" width="12" height="13" rx="4" fill="#0ea5e9" />
-        <rect class="armL" x="3" y="13" width="3.5" height="9" rx="1.5" fill="#38bdf8" />
-        <rect class="armR" x="17.5" y="13" width="3.5" height="9" rx="1.5" fill="#38bdf8" />
-        <!-- Head & Farmer Sunhat -->
-        <circle cx="12" cy="7" r="6.2" fill="#fed7aa" />
-        <circle cx="14" cy="6.5" r="1" fill="#0f172a" />
-        <ellipse cx="12" cy="2.5" rx="10" ry="3" fill="#eab308" />
-        <ellipse cx="12" cy="1" rx="5.5" ry="3.2" fill="#facc15" />
-        <!-- Floating Speech Bubble -->
-        <g class="emote1" transform="translate(-14, -22)">
-          <rect x="0" y="0" width="54" height="16" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1" />
-          <text x="6" y="11" class="bubble-txt">rua-bot!</text>
-        </g>
-      </g>
-    </g>
-
-    <!-- VILLAGER 1 (Walking South Plaza) -->
-    <g class="villager1">
-      <g class="bob">
-        <ellipse cx="10" cy="31" rx="8.5" ry="3" fill="#000000" opacity="0.28" />
-        <rect class="legL" x="6" y="22" width="3.5" height="8" rx="1.5" fill="#334155" />
-        <rect class="legR" x="11" y="22" width="3.5" height="8" rx="1.5" fill="#334155" />
-        <path d="M4,24 L16,24 L14,12 L6,12 Z" fill="#ec4899" />
-        <rect class="armL" x="3" y="13" width="3" height="8" rx="1.5" fill="#fbcfe8" />
-        <rect class="armR" x="14" y="13" width="3" height="8" rx="1.5" fill="#fbcfe8" />
-        <circle cx="10" cy="7" r="5.5" fill="#fed7aa" />
-        <path d="M4,8 Q10,-2 16,8 L15,12 L5,12 Z" fill="#7c2d12" />
-        <circle cx="12" cy="7" r="0.9" fill="#0f172a" />
-      </g>
-    </g>
-
-    <!-- VILLAGER 2 (Walking East Road near Arcane Tower) -->
-    <g class="villager2">
-      <g class="bob">
-        <ellipse cx="10" cy="31" rx="8.5" ry="3" fill="#000000" opacity="0.28" />
-        <rect class="legL" x="6" y="22" width="3.5" height="8" rx="1.5" fill="#1e293b" />
-        <rect class="legR" x="11" y="22" width="3.5" height="8" rx="1.5" fill="#1e293b" />
-        <rect x="5" y="12" width="10" height="12" rx="3" fill="#16a34a" />
-        <rect class="armL" x="2.5" y="13" width="3" height="8" rx="1.5" fill="#22c55e" />
-        <rect class="armR" x="14.5" y="13" width="3" height="8" rx="1.5" fill="#22c55e" />
-        <circle cx="10" cy="7" r="5.5" fill="#fed7aa" />
-        <path d="M4,6 Q10,-1 16,6 Z" fill="#334155" />
-        <circle cx="12" cy="7" r="0.9" fill="#0f172a" />
-      </g>
-    </g>
-
-    <!-- 11. REAL-TIME LIGHTING, NIGHT GLOWS & WEATHER -->
-    <rect width="{WIDTH}" height="{HEIGHT}" fill="{ov_color}" opacity="{ov_op}" />
-    {night_lights}
-    {build_weather_fx(weather, phase)}
-
-    <!-- 12. AUTHENTIC STARDEW VALLEY WOODEN HUD -->
-    <g transform="translate(18, 16)">
-      <rect x="0" y="0" width="298" height="58" rx="10" fill="#5c2808" />
-      <rect x="4" y="4" width="290" height="50" rx="8" fill="#b45309" />
-      <rect x="8" y="8" width="282" height="42" rx="6" fill="#451a03" fill-opacity="0.88" />
-      <circle cx="24" cy="24" r="4.5" fill="#22c55e">
-        <animate attributeName="opacity" values="1;0.3;1" dur="1.8s" repeatCount="indefinite" />
-      </circle>
-      <text x="36" y="28" class="hud-tag">TANPPHAT&apos;S VALLEY  •  LV.99</text>
-      <text x="36" y="44" class="sign">Python • JS • Bot • Web/CRM • rua-bot</text>
-    </g>
-
-    <g transform="translate(690, 16)">
-      <rect x="0" y="0" width="192" height="96" rx="10" fill="#5c2808" />
-      <rect x="4" y="4" width="184" height="88" rx="8" fill="#d97706" />
-      <rect x="8" y="8" width="176" height="80" rx="6" fill="#fef3c7" />
-      <line x1="8" y1="34" x2="184" y2="34" stroke="#d97706" stroke-width="2" />
-      <line x1="8" y1="62" x2="184" y2="62" stroke="#d97706" stroke-width="2" />
-      <text x="18" y="26" class="hud-main">{day_abbr} {day_num} ({season})</text>
-      <text x="18" y="53" class="hud-main">{phase_icon} {time_12}  {weather_icon}</text>
-      <text x="18" y="80" class="hud-gold">🪙 3,907g  •  LIVE</text>
-    </g>
-
-    <!-- Energy Bar -->
-    <g transform="translate(854, 946)">
-      <rect x="0" y="0" width="26" height="112" rx="7" fill="#5c2808" />
-      <rect x="4" y="4" width="18" height="104" rx="5" fill="#1e293b" />
-      <rect x="6" y="18" width="14" height="88" rx="3" fill="#22c55e" />
-      <rect x="6" y="18" width="5" height="88" rx="2" fill="#4ade80" />
-      <text x="9.5" y="15" class="sign">E</text>
-    </g>
-
-    <!-- Frame Border -->
-    <rect x="2" y="2" width="{WIDTH-4}" height="{HEIGHT-4}" rx="16" fill="none" stroke="#5c2808" stroke-width="4" />
+    <!-- Animated Snowfall Overlay -->
+    {snow_svg}
   </g>
+
+  <!-- ================= BOTTOM BENTO CARDS ================= -->
+  {card_left}
+  {card_right}
 </svg>
-"""
+'''
 
 
 def main():
-    now = get_vietnam_now()
-    out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    root_dir = os.path.dirname(script_dir)
+    out_dir = os.path.join(root_dir, "assets")
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "world.svg")
-    svg_content = generate_svg(now)
+
+    svg_content = generate_svg()
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(svg_content)
-    print(f"Generated HD Stardew World {out_path} ({WIDTH}x{HEIGHT}) for {now.strftime('%H:%M ICT')} [{get_phase(now.hour)}, {get_weather(now)}]")
+    print(f"Generated Isometric 3D Animated SVG: {out_path} ({len(svg_content):,} bytes)")
 
 
 if __name__ == "__main__":
