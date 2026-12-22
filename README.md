@@ -17,55 +17,30 @@
 
 
 <table>
-
- <tr>
-
-   <td width="52%" valign="top">
-
-     <h3>👨‍💻 About Me</h3>
-
-     <p>Mình đang học và phát triển các dự án cá nhân xoay quanh <b>Python</b>, <b>JavaScript</b>, <b>Bot</b> và <b>Web/CRM</b>.</p>
-
-     <ul>
-
-       <li>🔭 <b>Đang làm:</b> <code>nua-bot</code> (Python)</li>
-
-       <li>🌱 <b>Đang học:</b> Backend API, Automation, Cloudflare / Anti-bot</li>
-
-       <li>⚡ <b>Sở thích:</b> Tự động hóa công cụ, xây dựng ứng dụng nhỏ gọn</li>
-
-       <li>📫 <b>Liên hệ:</b> <a href="https://github.com/TanPPhat">@TanPPhat</a></li>
-
-     </ul>
-
-   </td>
-
-   <td width="48%" valign="top">
-
-     <h3>🛠️ Tech Stack</h3>
-
-     <p align="center">
-
-       <picture>
-
-         <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=py,js,git&theme=dark" />
-
-         <source media="(prefers-color-scheme: light)" srcset="https://skillicons.dev/icons?i=py,js,git&theme=light" />
-
-         <img src="https://skillicons.dev/icons?i=py,js,git&theme=light" alt="Tech Stack" />
-
-       </picture>
-
-     </p>
-
-     <h3>🚀 Featured Project</h3>
-
-     <p><b>nua-bot</b> — Bot tự động hóa viết bằng Python, tập trung vào tốc độ và sự gọn nhẹ.</p>
-
-   </td>
-
- </tr>
-
+<tr>
+<td width="52%" valign="top">
+<h3>👨‍💻 About Me</h3>
+<p>Mình đang học và phát triển các dự án cá nhân xoay quanh <b>Python</b>, <b>JavaScript</b>, <b>Bot</b> và <b>Web/CRM</b>.</p>
+<ul>
+<li>🔭 <b>Đang làm:</b> <code>rua-bot</code> (Python)</li>
+<li>🌱 <b>Đang học:</b> Backend API, Automation, Cloudflare / Anti-bot</li>
+<li>⚡ <b>Sở thích:</b> Tự động hóa công cụ, xây dựng ứng dụng nhỏ gọn</li>
+<li>📫 <b>Liên hệ:</b> <a href="https://github.com/TanPPhat">@TanPPhat</a></li>
+</ul>
+</td>
+<td width="48%" valign="top">
+<h3>🛠️ Tech Stack</h3>
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=py,js,git&theme=dark" />
+<source media="(prefers-color-scheme: light)" srcset="https://skillicons.dev/icons?i=py,js,git&theme=light" />
+<img src="https://skillicons.dev/icons?i=py,js,git&theme=light" alt="Tech Stack" />
+</picture>
+</p>
+<h3>🚀 Featured Project</h3>
+<p><b>rua-bot</b> — Bot tự động hóa viết bằng Python, tập trung vào tốc độ và sự gọn nhẹ.</p>
+</td>
+</tr>
 </table>
 
 
