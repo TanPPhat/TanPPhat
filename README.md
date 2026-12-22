@@ -6,11 +6,9 @@
   </picture>
 </a>
 
-### Chào bạn, mình là TanPPhat
+### Xin chào, tôi là TanPPhat
 
-Python · JavaScript · Rùa-Bot · CRM · TP. Hồ Chí Minh
-
-Đây là ngôi làng Giáng Sinh 3D mình dựng, chạy thẳng trong trình duyệt. Dân làng tự đi chợ, nấu ăn, trượt băng rồi về ngủ theo giờ trên máy bạn. Đúng 0:00 ngày 25/12, cả làng ra quảng trường xem pháo hoa.
+Chúc các bạn một mùa Giáng Sinh an lành và ấm cúng bên người thân nhá.
 
 **[Vào làng chơi →](https://tanpphat.github.io)** &nbsp; WASD hoặc bấm xuống đất để đi, kéo chuột để xoay, bấm vào ai đó để xem họ đang làm gì.
 
