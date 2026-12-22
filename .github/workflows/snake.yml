@@ -2,7 +2,6 @@ name: Generate Snake
 
 on:
   schedule:
-    # Chạy tự động mỗi 12 giờ
     - cron: "0 */12 * * *"
   workflow_dispatch:
   push:
@@ -28,7 +27,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push snake SVG to output branch
-        uses: crazy-max/ghaction-github-pages@v3.1.0
+        uses: crazy-max/ghaction-github-pages@v5
         with:
           target_branch: output
           build_dir: dist

@@ -42,11 +42,11 @@
 
 &#x20;       <picture>
 
-&#x20;         <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=py,js,git,cloudflare\&theme=dark" />
+&#x20;         <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=py,js,git\&theme=dark" />
 
-&#x20;         <source media="(prefers-color-scheme: light)" srcset="https://skillicons.dev/icons?i=py,js,git,cloudflare\&theme=light" />
+&#x20;         <source media="(prefers-color-scheme: light)" srcset="https://skillicons.dev/icons?i=py,js,git\&theme=light" />
 
-&#x20;         <img src="https://skillicons.dev/icons?i=py,js,git,cloudflare\&theme=light" alt="Tech Stack" />
+&#x20;         <img src="https://skillicons.dev/icons?i=py,js,git\&theme=light" alt="Tech Stack" />
 
 &#x20;       </picture>
 
@@ -70,29 +70,9 @@
 
 <div align="center">
 
-&#x20; <img height="165" src="https://github-readme-stats.vercel.app/api?username=TanPPhat\&show\_icons=true\&hide\_border=true\&theme=transparent\&title\_color=2F81F7\&icon\_color=2F81F7" alt="GitHub Stats" />
+&#x20; <img height="165" src="https://github-stats-extended.vercel.app/api?username=TanPPhat\&show\_icons=true\&hide\_border=true\&theme=transparent\&title\_color=2F81F7\&icon\_color=2F81F7" alt="GitHub Stats" />
 
-&#x20; <img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=TanPPhat\&layout=compact\&hide\_border=true\&theme=transparent\&title\_color=2F81F7" alt="Top Languages" />
-
-</div>
-
-
-
-<br />
-
-
-
-<div align="center">
-
-&#x20; <picture>
-
-&#x20;   <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=TanPPhat\&theme=react-dark\&area=true\&hide\_border=true" />
-
-&#x20;   <source media="(prefers-color-scheme: light)" srcset="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=TanPPhat\&theme=react\&area=true\&hide\_border=true" />
-
-&#x20;   <img width="100%" src="https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=TanPPhat\&theme=react\&area=true\&hide\_border=true" alt="Activity Graph" />
-
-&#x20; </picture>
+&#x20; <img height="165" src="https://github-stats-extended.vercel.app/api/top-langs/?username=TanPPhat\&layout=compact\&hide\_border=true\&theme=transparent\&title\_color=2F81F7" alt="Top Languages" />
 
 </div>
 
