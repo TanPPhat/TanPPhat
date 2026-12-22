@@ -43,7 +43,11 @@
 </tr>
 </table>
 
+<br />
 
+<div align="center">
+  <img src="./assets/village.svg" width="100%" alt="TanPPhat 2D RPG Village" />
+</div>
 
 <br />
 
