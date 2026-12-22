@@ -2,8 +2,8 @@ name: Update Living 2D World
 
 on:
   schedule:
-    # Cập nhật thời gian thực mỗi 30 phút (sáng / trưa / hoàng hôn / đêm + thời tiết)
-    - cron: "*/30 * * * *"
+    # Cập nhật thời gian thực mỗi 2 giờ (12 lần/ngày: sáng / trưa / hoàng hôn / đêm + thời tiết)
+    - cron: "0 */2 * * *"
   workflow_dispatch:
   push:
     branches:
