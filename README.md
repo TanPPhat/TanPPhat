@@ -8,9 +8,7 @@
 
 ### Xin chào, tôi là TanPPhat
 
-Chúc các bạn một mùa Giáng Sinh an lành và ấm cúng bên người thân nhá.
-
-**[Vào làng chơi →](https://tanpphat.github.io)** &nbsp; WASD hoặc bấm xuống đất để đi, kéo chuột để xoay, bấm vào ai đó để xem họ đang làm gì.
+Cảm ơn mọi người đã đọc, tôi chúc mọi người có một GIÁNG SINH THẬT VUI VẺ nhé mấy đầu cặ--cắt moi. 
 
 <picture>
   <source media="(max-width: 600px)" srcset="./assets/world-phone.svg">
