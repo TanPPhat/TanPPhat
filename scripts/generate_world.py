@@ -1803,6 +1803,68 @@ def render_phone_v2(p, today, days_left, tet_date, tet_name, series, total_recen
 
 </svg>'''
 
+def render_lantern_cta(theme_name, p, lantern_count, lantern_last, is_night):
+    is_dark = (theme_name == "dark")
+    c = dict(bg0="#1a110e", bg1="#0e0807", ob="#e5b84b", ib="#b4892c", tc="#fde047", sc="#e6cfa3", df="#f5d061", sh="#fde68a", shop="0.20", lb0="#ef4444", lb1="#991b1b", lr="#fbbf24", lc="#d97706", lg="0.42", dot="#fde047") if is_dark else dict(bg0="#fffcf3", bg1="#f3e6cc", ob="#b91c1c", ib="#991b1b", tc="#991b1b", sc="#6b2f24", df="#c82828", sh="#f59e0b", shop="0.16", lb0="#dc2626", lb1="#991b1b", lr="#fde047", lc="#b45309", lg="0.24", dot="#b91c1c")
+    sub_text = f"Đã có {lantern_count} đèn hoa đăng · Gần nhất: @{lantern_last} · Tự cập nhật lên tranh sau ~15 giây" if lantern_count > 0 else "Chạm vào tấm thiệp để gửi lời chúc năm mới · Tự cập nhật lên tranh sau ~15 giây"
+    main_text = "THẮP THÊM 1 ĐÈN HOA ĐĂNG ĐÓN XUÂN ĐINH MÙI 2027"
+    gl_op = "0.55" if (is_night and is_dark) else c["lg"]
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 108" width="1000" height="108" role="img" aria-label="Thắp thêm 1 đèn hoa đăng đón Xuân Đinh Mùi 2027">\n'
+        f'<defs>\n'
+        f'<linearGradient id="bg-{theme_name}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="{c["bg0"]}"/><stop offset="100%" stop-color="{c["bg1"]}"/></linearGradient>\n'
+        f'<linearGradient id="sheen-{theme_name}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="{c["sh"]}" stop-opacity="0"/><stop offset="50%" stop-color="{c["sh"]}" stop-opacity="{c["shop"]}"/><stop offset="100%" stop-color="{c["sh"]}" stop-opacity="0"/></linearGradient>\n'
+        f'<radialGradient id="lglow-{theme_name}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="{c["lr"]}" stop-opacity="{gl_op}"/><stop offset="100%" stop-color="{c["lb0"]}" stop-opacity="0"/></radialGradient>\n'
+        f'<linearGradient id="lbody-{theme_name}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{c["lb0"]}"/><stop offset="100%" stop-color="{c["lb1"]}"/></linearGradient>\n'
+        f'<clipPath id="clip-{theme_name}"><rect x="18" y="10" width="964" height="88" rx="16"/></clipPath>\n'
+        f'<style>\n'
+        f'@keyframes cardPulse {{ 0%, 100% {{ transform: scale(0.985); }} 50% {{ transform: scale(1.012); }} }}\n'
+        f'@keyframes sheenSweep {{ 0%, 58% {{ transform: translateX(-280px) skewX(-22deg); opacity: 0; }} 64% {{ opacity: 1; }} 92% {{ transform: translateX(1200px) skewX(-22deg); opacity: 1; }} 100% {{ transform: translateX(1200px) skewX(-22deg); opacity: 0; }} }}\n'
+        f'@keyframes swayL {{ 0%, 100% {{ transform: rotate(-4deg); }} 50% {{ transform: rotate(4deg); }} }}\n'
+        f'@keyframes swayR {{ 0%, 100% {{ transform: rotate(4deg); }} 50% {{ transform: rotate(-4deg); }} }}\n'
+        f'@keyframes glowBeat {{ 0%, 100% {{ opacity: 0.55; }} 50% {{ opacity: 1; }} }}\n'
+        f'.card-pulse {{ transform-origin: 500px 54px; animation: cardPulse 3.2s ease-in-out infinite; }}\n'
+        f'.sheen {{ animation: sheenSweep 4.8s ease-in-out infinite; }}\n'
+        f'.sway-l {{ transform-origin: 78px 22px; animation: swayL 3.6s ease-in-out infinite; }}\n'
+        f'.sway-r {{ transform-origin: 922px 22px; animation: swayR 3.6s ease-in-out infinite; }}\n'
+        f'.glow-b {{ animation: glowBeat 2.4s ease-in-out infinite; }}\n'
+        f'@media (prefers-reduced-motion: reduce) {{ .card-pulse, .sheen, .sway-l, .sway-r, .glow-b {{ animation: none !important; }} .card-pulse {{ transform: scale(1); }} .sheen {{ opacity: 0; }} }}\n'
+        f'</style>\n'
+        f'</defs>\n'
+        f'<g class="card-pulse">\n'
+        f'<rect x="18" y="10" width="964" height="88" rx="16" fill="url(#bg-{theme_name})" stroke="{c["ob"]}" stroke-width="2.2"/>\n'
+        f'<rect x="26" y="18" width="948" height="72" rx="11" fill="none" stroke="{c["ib"]}" stroke-width="1" stroke-opacity="0.88"/>\n'
+        f'<g clip-path="url(#clip-{theme_name})"><rect class="sheen" x="-180" y="0" width="180" height="108" fill="url(#sheen-{theme_name})"/></g>\n'
+        f'<polygon points="42,54 49,47 56,54 49,61" fill="{c["df"]}"/>\n'
+        f'<polygon points="944,54 951,47 958,54 951,61" fill="{c["df"]}"/>\n'
+        f'<circle cx="112" cy="54" r="2.6" fill="{c["dot"]}" opacity="0.78"/>\n'
+        f'<circle cx="888" cy="54" r="2.6" fill="{c["dot"]}" opacity="0.78"/>\n'
+        f'<g class="sway-l">\n'
+        f'<circle class="glow-b" cx="78" cy="54" r="26" fill="url(#lglow-{theme_name})"/>\n'
+        f'<line x1="78" y1="22" x2="78" y2="35" stroke="{c["lc"]}" stroke-width="1.6"/>\n'
+        f'<rect x="71" y="34" width="14" height="4" rx="1.5" fill="{c["lc"]}"/>\n'
+        f'<ellipse cx="78" cy="53" rx="13" ry="15" fill="url(#lbody-{theme_name})" stroke="{c["lr"]}" stroke-width="0.9"/>\n'
+        f'<ellipse cx="78" cy="53" rx="5.5" ry="14.6" fill="none" stroke="{c["lr"]}" stroke-width="0.7" stroke-opacity="0.65"/>\n'
+        f'<rect x="71" y="67" width="14" height="3.8" rx="1.5" fill="{c["lc"]}"/>\n'
+        f'<line x1="78" y1="71" x2="78" y2="83" stroke="{c["lr"]}" stroke-width="1.6"/>\n'
+        f'<circle cx="78" cy="83.5" r="2" fill="{c["lr"]}"/>\n'
+        f'</g>\n'
+        f'<g class="sway-r">\n'
+        f'<circle class="glow-b" cx="922" cy="54" r="26" fill="url(#lglow-{theme_name})"/>\n'
+        f'<line x1="922" y1="22" x2="922" y2="35" stroke="{c["lc"]}" stroke-width="1.6"/>\n'
+        f'<rect x="915" y="34" width="14" height="4" rx="1.5" fill="{c["lc"]}"/>\n'
+        f'<ellipse cx="922" cy="53" rx="13" ry="15" fill="url(#lbody-{theme_name})" stroke="{c["lr"]}" stroke-width="0.9"/>\n'
+        f'<ellipse cx="922" cy="53" rx="5.5" ry="14.6" fill="none" stroke="{c["lr"]}" stroke-width="0.7" stroke-opacity="0.65"/>\n'
+        f'<rect x="915" y="67" width="14" height="3.8" rx="1.5" fill="{c["lc"]}"/>\n'
+        f'<line x1="922" y1="71" x2="922" y2="83" stroke="{c["lr"]}" stroke-width="1.6"/>\n'
+        f'<circle cx="922" cy="83.5" r="2" fill="{c["lr"]}"/>\n'
+        f'</g>\n'
+        f'<text x="500" y="47" text-anchor="middle" font-family="{FONT_SANS}" font-size="20.5" font-weight="800" letter-spacing="0.6" fill="{c["tc"]}" xml:space="preserve">{esc(main_text)}  &#8594;</text>\n'
+        f'<text x="500" y="75" text-anchor="middle" font-family="{FONT_SANS}" font-size="13.5" font-weight="500" letter-spacing="0.2" fill="{c["sc"]}">{esc(sub_text)}</text>\n'
+        f'</g>\n'
+        f'</svg>\n'
+    )
+
 
 def main():
     now_vn = vn_now()
@@ -1827,6 +1889,8 @@ def main():
         "assets/world-profile-phone-light.svg": render_phone_v2(
             LIGHT, today, days_left, tet_date, tet_name, series, total_recent, streak, year_total, is_night=is_vn_night, lantern_count=lantern_count, lantern_last=lantern_last
         ),
+"assets/world-lantern-cta-dark.svg": render_lantern_cta("dark", DARK, lantern_count, lantern_last, is_vn_night),
+"assets/world-lantern-cta-light.svg": render_lantern_cta("light", LIGHT, lantern_count, lantern_last, is_vn_night),
     }
     for path, content in outputs.items():
         with open(path, "w", encoding="utf-8") as fh:
