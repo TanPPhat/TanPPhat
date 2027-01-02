@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 108" width="1000" height="108" role="img" aria-label="Thắp thêm 1 đèn hoa đăng đón Xuân Đinh Mùi 2027">
+<defs>
+<linearGradient id="bg-dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1a110e"/><stop offset="100%" stop-color="#0e0807"/></linearGradient>
+<linearGradient id="sheen-dark" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fde68a" stop-opacity="0"/><stop offset="50%" stop-color="#fde68a" stop-opacity="0.20"/><stop offset="100%" stop-color="#fde68a" stop-opacity="0"/></linearGradient>
+<radialGradient id="lglow-dark" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fbbf24" stop-opacity="0.55"/><stop offset="100%" stop-color="#ef4444" stop-opacity="0"/></radialGradient>
+<linearGradient id="lbody-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/></linearGradient>
+<clipPath id="clip-dark"><rect x="18" y="10" width="964" height="88" rx="16"/></clipPath>
+<style>
+@keyframes cardPulse { 0%, 100% { transform: scale(0.985); } 50% { transform: scale(1.012); } }
+@keyframes sheenSweep { 0%, 58% { transform: translateX(-280px) skewX(-22deg); opacity: 0; } 64% { opacity: 1; } 92% { transform: translateX(1200px) skewX(-22deg); opacity: 1; } 100% { transform: translateX(1200px) skewX(-22deg); opacity: 0; } }
+@keyframes swayL { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes swayR { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-4deg); } }
+@keyframes glowBeat { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.card-pulse { transform-origin: 500px 54px; animation: cardPulse 3.2s ease-in-out infinite; }
+.sheen { animation: sheenSweep 4.8s ease-in-out infinite; }
+.sway-l { transform-origin: 78px 22px; animation: swayL 3.6s ease-in-out infinite; }
+.sway-r { transform-origin: 922px 22px; animation: swayR 3.6s ease-in-out infinite; }
+.glow-b { animation: glowBeat 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .card-pulse, .sheen, .sway-l, .sway-r, .glow-b { animation: none !important; } .card-pulse { transform: scale(1); } .sheen { opacity: 0; } }
+</style>
+</defs>
+<g class="card-pulse">
+<rect x="18" y="10" width="964" height="88" rx="16" fill="url(#bg-dark)" stroke="#e5b84b" stroke-width="2.2"/>
+<rect x="26" y="18" width="948" height="72" rx="11" fill="none" stroke="#b4892c" stroke-width="1" stroke-opacity="0.88"/>
+<g clip-path="url(#clip-dark)"><rect class="sheen" x="-180" y="0" width="180" height="108" fill="url(#sheen-dark)"/></g>
+<polygon points="42,54 49,47 56,54 49,61" fill="#f5d061"/>
+<polygon points="944,54 951,47 958,54 951,61" fill="#f5d061"/>
+<circle cx="112" cy="54" r="2.6" fill="#fde047" opacity="0.78"/>
+<circle cx="888" cy="54" r="2.6" fill="#fde047" opacity="0.78"/>
+<g class="sway-l">
+<circle class="glow-b" cx="78" cy="54" r="26" fill="url(#lglow-dark)"/>
+<line x1="78" y1="22" x2="78" y2="35" stroke="#d97706" stroke-width="1.6"/>
+<rect x="71" y="34" width="14" height="4" rx="1.5" fill="#d97706"/>
+<ellipse cx="78" cy="53" rx="13" ry="15" fill="url(#lbody-dark)" stroke="#fbbf24" stroke-width="0.9"/>
+<ellipse cx="78" cy="53" rx="5.5" ry="14.6" fill="none" stroke="#fbbf24" stroke-width="0.7" stroke-opacity="0.65"/>
+<rect x="71" y="67" width="14" height="3.8" rx="1.5" fill="#d97706"/>
+<line x1="78" y1="71" x2="78" y2="83" stroke="#fbbf24" stroke-width="1.6"/>
+<circle cx="78" cy="83.5" r="2" fill="#fbbf24"/>
+</g>
+<g class="sway-r">
+<circle class="glow-b" cx="922" cy="54" r="26" fill="url(#lglow-dark)"/>
+<line x1="922" y1="22" x2="922" y2="35" stroke="#d97706" stroke-width="1.6"/>
+<rect x="915" y="34" width="14" height="4" rx="1.5" fill="#d97706"/>
+<ellipse cx="922" cy="53" rx="13" ry="15" fill="url(#lbody-dark)" stroke="#fbbf24" stroke-width="0.9"/>
+<ellipse cx="922" cy="53" rx="5.5" ry="14.6" fill="none" stroke="#fbbf24" stroke-width="0.7" stroke-opacity="0.65"/>
+<rect x="915" y="67" width="14" height="3.8" rx="1.5" fill="#d97706"/>
+<line x1="922" y1="71" x2="922" y2="83" stroke="#fbbf24" stroke-width="1.6"/>
+<circle cx="922" cy="83.5" r="2" fill="#fbbf24"/>
+</g>
+<text x="500" y="47" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Noto Sans', Arial, sans-serif" font-size="20.5" font-weight="800" letter-spacing="0.6" fill="#fde047" xml:space="preserve">THẮP THÊM 1 ĐÈN HOA ĐĂNG ĐÓN XUÂN ĐINH MÙI 2027  &#8594;</text>
+<text x="500" y="75" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Noto Sans', Arial, sans-serif" font-size="13.5" font-weight="500" letter-spacing="0.2" fill="#e6cfa3">Đã có 2 đèn hoa đăng · Gần nhất: @TanPPhat · Tự cập nhật lên tranh sau ~15 giây</text>
+</g>
+</svg>
