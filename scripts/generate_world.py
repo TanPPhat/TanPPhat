@@ -1892,6 +1892,9 @@ def main():
 "assets/world-lantern-cta-dark.svg": render_lantern_cta("dark", DARK, lantern_count, lantern_last, is_vn_night),
 "assets/world-lantern-cta-light.svg": render_lantern_cta("light", LIGHT, lantern_count, lantern_last, is_vn_night),
     }
+    outputs["assets/world-profile-auto.svg"] = outputs["assets/world-profile-dark.svg"] if is_vn_night else outputs["assets/world-profile-light.svg"]
+    outputs["assets/world-profile-phone-auto.svg"] = outputs["assets/world-profile-phone-dark.svg"] if is_vn_night else outputs["assets/world-profile-phone-light.svg"]
+    outputs["assets/world-lantern-cta-auto.svg"] = outputs["assets/world-lantern-cta-dark.svg"] if is_vn_night else outputs["assets/world-lantern-cta-light.svg"]
     for path, content in outputs.items():
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
