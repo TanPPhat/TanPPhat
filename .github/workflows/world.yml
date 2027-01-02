@@ -1,0 +1,66 @@
+name: Vẽ lại sắc Xuân Đinh Mùi 2027
+
+on:
+  schedule:
+    # Mỗi 2 giờ xem lại số đóng góp và số ngày tới Tết Nguyên Đán Việt Nam (UTC+7), chỉ commit khi ảnh đổi
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  issues:
+    types: [opened]
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/generate_world.py"
+      - ".github/workflows/world.yml"
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update-world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Draw Tet Nguyen Dan SVGs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_USER: TanPPhat
+        run: python3 scripts/generate_world.py
+
+      - name: Commit the new Tet drawings
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets/world*.svg
+          if ! git diff --staged --quiet; then
+            if [ "$(git log -1 --pretty=%an)" = "github-actions[bot]" ]; then
+              git commit --amend --no-edit
+              git push --force-with-lease
+            else
+              git commit -m "chore: redraw Tet Nguyen Dan SVGs"
+              git push
+            fi
+          fi
+
+      - name: Thank and close lantern issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if echo "$ISSUE_TITLE" | grep -qiE "🏮|hoa đăng|thắp đèn"; then
+            gh issue comment "$ISSUE_NUMBER" --body "🏮 Cảm ơn bạn đã thắp đèn hoa đăng đón Xuân Đinh Mùi 2027! Chúc bạn năm mới an khang thịnh vượng!"
+            gh issue close "$ISSUE_NUMBER"
+          fi
+
